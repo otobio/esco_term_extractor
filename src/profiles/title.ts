@@ -41,7 +41,12 @@
  * locales but must be passed explicitly for en/hu/et callers.
  */
 
-import { type GazetteerResolver, gazetteerCountryBucket } from '@term-extractor/gazetteer';
+import {
+  type GazetteerResolver,
+  gazetteerCountryBucket,
+  type NeighbourOptions,
+  splitLocationClauses,
+} from '@term-extractor/gazetteer';
 import { timed } from '@term-extractor/utils/perf';
 import { getOccupationFamilyContext } from 'occupation-search-engine';
 import type { OccupationCapabilityMap } from '../derive/capabilities.js';
@@ -73,6 +78,7 @@ export interface TitleDeps {
   client: OpenSearchClient;
   lexical: LexicalIndex;
   gazetteer?: GazetteerResolver;
+  neighbours?: NeighbourOptions;
   locale?: string;
   countryCode?: string;
   jobFunction?: string;
@@ -114,7 +120,13 @@ export async function resolveTitle(text: string, deps: TitleDeps): Promise<Profi
   // Resolved ahead of the residual so its matched span peels like other modifiers.
   // A hierarchy-inferred term (`evidence[].clause` = "inferred from …") never
   // appeared in the text, so it's excluded from what gets peeled.
-  const locationTerms = gazetteer ? await timed(() => inferLocation(clauses, countryCode), 'title_location') : [];
+  const locationOptions = { neighbours: deps.neighbours && { ...deps.neighbours, anchors: 'strong' as const } };
+  const locationTerms = gazetteer
+    ? await timed(
+        () => inferLocation(splitLocationClauses(text, 'text'), countryCode, 'unstructured', locationOptions),
+        'title_location',
+      )
+    : [];
   const locationGrams = locationTerms.flatMap((t) =>
     t.evidence.filter((e) => !e.clause.startsWith('inferred from ')).map((e) => e.clause),
   );

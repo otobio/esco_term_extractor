@@ -175,6 +175,7 @@ When a location resolves too broadly:
 - [`src/resolver.ts`](../src/resolver.ts)
 - [`src/gazetteer-bin.ts`](../src/gazetteer-bin.ts)
 - [`src/gazetteer-index.ts`](../src/gazetteer-index.ts)
+- [`docs/boundaries.md`](boundaries.md) — neighbour/adjacency build, status and pending work
 - [`scripts/migrate-hu.ts`](../scripts/migrate-hu.ts)
 - [`tests/gazetteer.spec.ts`](../tests/gazetteer.spec.ts)
 - [`tests/location-store.spec.ts`](../tests/location-store.spec.ts)

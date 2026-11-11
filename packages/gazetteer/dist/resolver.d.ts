@@ -26,6 +26,19 @@
  *   flat-list consumers are unchanged while structured consumers can tell a match's
  *   own containers apart from rival places. A shared ancestor is merged once in the
  *   flat map, but each claiming match keeps it in its own chain.
+ * - Neighbour expansion is opt-in (`neighbourHops` > 0, default 0): each directly
+ *   matched place also yields its border neighbours up to that many hops, at the
+ *   same depth only, as `inferred` evidence scored below hierarchy expansion. It
+ *   needs a reader with `neighbours` (the packed binary); other readers skip it.
+ *   Neighbours are never `direct`, so they carry no `ancestors`, and they sit outside
+ *   `maxPerBucket` (a unit can border ten others) — the cap bounds direct and
+ *   hierarchy terms only. A neighbour that is itself a direct or inferred match keeps
+ *   that stronger term instead.
+ * - A tier cue ("jud.", "megye", "maakond", "State") written directly before or after
+ *   a matched span restricts that mention to the cued depth of the cue's own country
+ *   (`GazetteerConfig.tierCues`). The explicit tier statement also stands in for the
+ *   corroboration a bare name would need. It applies only when a candidate exists at
+ *   that depth; otherwise the mention resolves as if the cue were absent.
  * - `toTerm()` prefers the literal matched surface (e.g. "Bucuresti") as
  *   `displayName` over the entity's canonical name (e.g. "Bucharest"), falling
  *   back to canonical only for ancestors added purely by hierarchy expansion.
@@ -35,17 +48,19 @@
  */
 import type { GazetteerReader } from './gazetteer-index.js';
 import type { SpecificityTemplate } from './patterns.js';
-import type { Clause, ExtractedTerm, SupportedLanguage } from './types.js';
+import type { Clause, ExtractedTerm, ResolveOptions, SupportedLanguage } from './types.js';
 export interface GazetteerConfig {
     maxPerBucket: number;
     fuzzyMinLen: number;
     enableFuzzy: boolean;
     enableHierarchyExpansion: boolean;
+    neighbourHops: number;
     scores: {
         structured: number;
         exact: number;
         fuzzy: number;
         inferred: number;
+        neighbour: number;
     };
     stopNames: ReadonlySet<string>;
     subdivisions: readonly {
@@ -53,15 +68,20 @@ export interface GazetteerConfig {
         parentKey: string;
     }[];
     specificityTemplates: ReadonlyMap<SupportedLanguage, readonly SpecificityTemplate[]>;
+    tierCues: ReadonlyMap<SupportedLanguage, ReadonlyMap<string, number>>;
 }
 export declare const GAZETTEER_CONFIG: GazetteerConfig;
 export declare class GazetteerResolver {
     private readonly gaz;
     private readonly cfg;
     constructor(gaz: GazetteerReader, cfg?: GazetteerConfig);
-    resolve(clauses: Clause[], structuredLocation?: string, countryCode?: string): ExtractedTerm[];
+    resolve(clauses: Clause[], structuredLocation?: string, countryCode?: string, options?: ResolveOptions): ExtractedTerm[];
+    private neighbourOptions;
+    private neighbourTerms;
+    private neighbourAnchor;
     displayTitleForKey(key: string): string | null;
     private scanSpans;
+    private cuedIdxs;
     private scanSubdivisions;
     private accept;
     private isPrimarySeat;

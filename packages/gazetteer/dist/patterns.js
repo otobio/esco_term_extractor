@@ -10,6 +10,10 @@ export const TEMPLATE_CITY_COUNTRY = specificityTemplate('city_country', '{DEPTH
 // --------------------------------------------------------------------------- RO
 const RO = {
     language: 'ro',
+    tierCues: [
+        { depth: 1, words: ['judet', 'judetul', 'judetului', 'jud', 'county'] },
+        { depth: 2, words: ['comuna', 'comunei', 'oras', 'orasul', 'orasului', 'municipiul', 'municipiului'] },
+    ],
     majorCities: {
         'cluj napoca': 'cluj',
         timisoara: 'timis',
@@ -151,6 +155,10 @@ const RO = {
 // --------------------------------------------------------------------------- HU
 const HU = {
     language: 'hu',
+    tierCues: [
+        { depth: 1, words: ['megye', 'megyei', 'megyeben', 'megyebe', 'megyenek', 'county'] },
+        { depth: 2, words: ['varos', 'varosban', 'varosa', 'kozseg', 'kozsegben', 'telepules'] },
+    ],
     majorCities: {
         budapest: 'fovaros',
         debrecen: 'hajdu_bihar',
@@ -209,6 +217,10 @@ const HU = {
 // --------------------------------------------------------------------------- ET
 const ET = {
     language: 'et',
+    tierCues: [
+        { depth: 1, words: ['maakond', 'maakonna', 'maakonnas', 'maakonnast', 'maakonda', 'maakonnale', 'county'] },
+        { depth: 2, words: ['linn', 'linna', 'linnas', 'vald', 'valla', 'vallas'] },
+    ],
     // Tallinn is stored bare; the other seats are stored as "<City> linn" depth-2
     // municipalities (already trusted containers), so their bare seat name is exposed
     // as an exonym rather than a (dead) major-city promotion.
@@ -256,6 +268,7 @@ const ET = {
 // free-text mention is not a location signal (a corroborated one still resolves).
 const NG = {
     language: 'ng',
+    tierCues: [{ depth: 1, words: ['state'] }],
     majorCities: {
         ikeja: 'lagos',
         abuja: 'federal_capital_territory',
@@ -266,13 +279,39 @@ const NG = {
     },
     stopNames: ['delta', 'plateau', 'niger'],
 };
+// --------------------------------------------------------------------------- LV
+const LV = {
+    language: 'lv',
+    majorCities: {},
+    stopNames: [],
+    tierCues: [
+        { depth: 1, words: ['county'] },
+        { depth: 2, words: ['pilseta', 'pilsetas', 'ciems', 'ciema'] },
+    ],
+};
+// --------------------------------------------------------------------------- LT
+const LT = {
+    language: 'lt',
+    majorCities: {},
+    stopNames: [],
+    tierCues: [
+        { depth: 1, words: ['apskritis', 'apskrities', 'county'] },
+        { depth: 2, words: ['miestas', 'miesto', 'miestelis', 'miestelio', 'savivaldybe', 'savivaldybes'] },
+    ],
+};
 // ------------------------------------------------------------------- merged view
-export const LOCALE_PATTERNS = [RO, HU, ET, NG];
+export const LOCALE_PATTERNS = [RO, HU, ET, NG, LV, LT];
 export const MAJOR_CITIES = new Map(LOCALE_PATTERNS.flatMap((l) => Object.entries(l.majorCities)));
 export const STOP_NAMES = new Set(LOCALE_PATTERNS.flatMap((l) => l.stopNames));
 export const SUBDIVISIONS = LOCALE_PATTERNS.flatMap((l) => l.subdivisions ?? []);
 /** normalized exonym -> canonical key (merged across locales). */
 export const EXONYMS = new Map(LOCALE_PATTERNS.flatMap((l) => Object.entries(l.exonyms ?? {})));
+/** language -> normalized cue word -> admin depth it selects (per locale: the same
+ *  word can name different tiers in different countries). */
+export const TIER_CUES = new Map(LOCALE_PATTERNS.map((l) => [
+    l.language,
+    new Map((l.tierCues ?? []).flatMap(({ depth, words }) => words.map((w) => [w, depth]))),
+]));
 /** language -> its opted-in specificity templates (per-locale, not merged flat —
  *  depth semantics differ by country, so a template must only apply to its own). */
 export const SPECIFICITY_TEMPLATES = new Map(LOCALE_PATTERNS.map((l) => [l.language, l.specificityTemplates ?? []]));

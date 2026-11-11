@@ -269,6 +269,8 @@ export const gazetteerLookup = {
         status: 'resolved',
         span: t.evidence?.[0]?.clause ?? t.displayName,
         ...(t.ancestors && { ancestors: t.ancestors }),
+        ...(t.relation && { relation: t.relation }),
+        ...(t.neighbourOf && { neighbourOf: t.neighbourOf }),
     })),
 };
 // Peel buckets are modifiers wrapped around the occupation core → their spans are

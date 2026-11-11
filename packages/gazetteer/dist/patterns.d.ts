@@ -29,6 +29,14 @@ export interface LocalePatterns {
      *  {@link SpecificityTemplate}); adding coverage for a new shape is a template
      *  reference here, not new resolver code. */
     specificityTemplates?: SpecificityTemplate[];
+    /** Words that name an admin tier when written next to a place ("jud. Iasi",
+     *  "Pest megye", "Lagos State"): normalized cue -> the depth it selects. Only words
+     *  that cannot also be the place's own distinguishing name belong here (LV
+     *  "novads" is excluded: state cities and municipalities share names). */
+    tierCues?: {
+        depth: number;
+        words: string[];
+    }[];
 }
 /**
  * Depth-shape rule for a duplicate-name collision between a place and its own
@@ -64,6 +72,9 @@ export declare const SUBDIVISIONS: readonly {
 }[];
 /** normalized exonym -> canonical key (merged across locales). */
 export declare const EXONYMS: ReadonlyMap<string, string>;
+/** language -> normalized cue word -> admin depth it selects (per locale: the same
+ *  word can name different tiers in different countries). */
+export declare const TIER_CUES: ReadonlyMap<SupportedLanguage, ReadonlyMap<string, number>>;
 /** language -> its opted-in specificity templates (per-locale, not merged flat —
  *  depth semantics differ by country, so a template must only apply to its own). */
 export declare const SPECIFICITY_TEMPLATES: ReadonlyMap<SupportedLanguage, readonly SpecificityTemplate[]>;

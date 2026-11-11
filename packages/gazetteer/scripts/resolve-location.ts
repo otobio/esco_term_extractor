@@ -9,6 +9,7 @@ import { join } from 'node:path';
  *   npm run resolve:location -- "Adamawa" --locale ng     # gated to a country
  *   npm run resolve:location -- "Cluj, jud. Cluj" --structured --locale ro
  *   npm run resolve:location -- "delta and plateau" --locale ng --debug
+ *   npm run resolve:location -- "jud. Alba" --locale ro --neighbours 1   # + same-depth border neighbours
  *
  * Interactive:
  *   npm run resolve:location -- repl --locale ng
@@ -19,6 +20,7 @@ import { join } from 'node:path';
  *   --locale <code>   country gate (ro|hu|et|ng|…); omit = ungated (dense path)
  *   --structured      route input through the structured-location field path
  *                     (fuzzy ON, score 0.99) instead of free text
+ *   --neighbours <n>  add same-depth border neighbours within n hops (default 0 = off)
  *   --debug           show gazetteer gating flags (leaf/major/seat/parents) for
  *                     every exact surface hit — the "why it resolved" view
  */
@@ -29,7 +31,7 @@ import {
   GazetteerBin,
   type GazetteerReader,
   GazetteerResolver,
-  splitClauses,
+  splitLocationClauses,
 } from '../src/index.ts';
 
 import { normalizeText, words } from '../src/normalize.ts';
@@ -98,7 +100,7 @@ function resolveOne(
   structured?: boolean,
   debug?: boolean,
 ): void {
-  const clauses = structured ? [] : splitClauses(input, 'text');
+  const clauses = structured ? [] : splitLocationClauses(input, 'text');
   const terms = resolver.resolve(clauses, structured ? input : undefined, locale);
 
   console.log('');
@@ -128,10 +130,13 @@ async function main(): Promise<void> {
   args = structured.rest;
   const debug = takeBool(args, '--debug');
   args = debug.rest;
+  const neighbours = takeFlag(args, '--neighbours');
+  args = neighbours.rest;
+  const neighbourHops = Number(neighbours.value ?? 0);
 
   const gaz = await GazetteerBin.load(join(DATA_DIR, 'gazetteer.gzb'));
   const stopNames = new Set<string>([...GAZETTEER_CONFIG.stopNames, ...gaz.stopSurfaces()]);
-  const resolver = new GazetteerResolver(gaz, { ...GAZETTEER_CONFIG, stopNames });
+  const resolver = new GazetteerResolver(gaz, { ...GAZETTEER_CONFIG, stopNames, neighbourHops });
   console.log(dim(`gazetteer(bin): ${gaz.size} places loaded`));
 
   if (args[0] !== 'repl' && args.length) {

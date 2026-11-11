@@ -26,6 +26,19 @@
  *   flat-list consumers are unchanged while structured consumers can tell a match's
  *   own containers apart from rival places. A shared ancestor is merged once in the
  *   flat map, but each claiming match keeps it in its own chain.
+ * - Neighbour expansion is opt-in (`neighbourHops` > 0, default 0): each directly
+ *   matched place also yields its border neighbours up to that many hops, at the
+ *   same depth only, as `inferred` evidence scored below hierarchy expansion. It
+ *   needs a reader with `neighbours` (the packed binary); other readers skip it.
+ *   Neighbours are never `direct`, so they carry no `ancestors`, and they sit outside
+ *   `maxPerBucket` (a unit can border ten others) — the cap bounds direct and
+ *   hierarchy terms only. A neighbour that is itself a direct or inferred match keeps
+ *   that stronger term instead.
+ * - A tier cue ("jud.", "megye", "maakond", "State") written directly before or after
+ *   a matched span restricts that mention to the cued depth of the cue's own country
+ *   (`GazetteerConfig.tierCues`). The explicit tier statement also stands in for the
+ *   corroboration a bare name would need. It applies only when a candidate exists at
+ *   that depth; otherwise the mention resolves as if the cue were absent.
  * - `toTerm()` prefers the literal matched surface (e.g. "Bucuresti") as
  *   `displayName` over the entity's canonical name (e.g. "Bucharest"), falling
  *   back to canonical only for ancestors added purely by hierarchy expansion.
@@ -34,22 +47,25 @@
  *   can supply synthetic data without coupling to real locale data.
  */
 import { normalizeText, words } from './normalize.js';
-import { SPECIFICITY_TEMPLATES, STOP_NAMES, SUBDIVISIONS } from './patterns.js';
+import { SPECIFICITY_TEMPLATES, STOP_NAMES, SUBDIVISIONS, TIER_CUES } from './patterns.js';
 export const GAZETTEER_CONFIG = {
     maxPerBucket: 8,
     fuzzyMinLen: 5,
     enableFuzzy: false,
     enableHierarchyExpansion: true,
-    scores: { structured: 0.99, exact: 0.95, fuzzy: 0.8, inferred: 0.75 },
+    neighbourHops: 0,
+    scores: { structured: 0.99, exact: 0.95, fuzzy: 0.8, inferred: 0.75, neighbour: 0.6 },
     stopNames: STOP_NAMES,
     subdivisions: SUBDIVISIONS,
     specificityTemplates: SPECIFICITY_TEMPLATES,
+    tierCues: TIER_CUES,
 };
 const MAX_NGRAM = 5;
 function baseName(displayName) {
     const comma = displayName.indexOf(',');
     return normalizeText(comma >= 0 ? displayName.slice(0, comma) : displayName);
 }
+const CUE_WORDS = new Set([...TIER_CUES.values()].flatMap((cues) => [...cues.keys()]));
 export class GazetteerResolver {
     gaz;
     cfg;
@@ -57,7 +73,8 @@ export class GazetteerResolver {
         this.gaz = gaz;
         this.cfg = cfg;
     }
-    resolve(clauses, structuredLocation, countryCode) {
+    resolve(clauses, structuredLocation, countryCode, options = {}) {
+        const neighbours = this.neighbourOptions(options);
         const mentions = [];
         if (structuredLocation)
             this.scanSpans(structuredLocation, 'structured', mentions);
@@ -92,8 +109,9 @@ export class GazetteerResolver {
                 : m.fuzzy
                     ? this.cfg.scores.fuzzy
                     : this.cfg.scores.exact;
+            const strong = m.source === 'structured' || !!m.cued || !!m.cueInSpan;
             for (const idx of chosen) {
-                this.add(accepted, idx, score, { clause: m.text, method: 'gazetteer', score }, true);
+                this.add(accepted, idx, score, { clause: m.text, method: 'gazetteer', score }, true, strong);
             }
         }
         if (this.cfg.enableHierarchyExpansion) {
@@ -107,10 +125,59 @@ export class GazetteerResolver {
                 }
             }
         }
-        return [...accepted.values()]
+        const ranked = [...accepted.values()]
             .map((a) => this.toTerm(a))
             .sort((x, y) => y.score - x.score)
             .slice(0, this.cfg.maxPerBucket);
+        if (neighbours.hops <= 0)
+            return ranked;
+        const tagged = ranked.map((t) => ({ ...t, relation: t.ancestors ? 'direct' : 'ancestor' }));
+        return [...tagged, ...this.neighbourTerms(accepted, neighbours)];
+    }
+    neighbourOptions(options) {
+        const defaults = { liftFromSettlement: false, anchors: 'any' };
+        const requested = options.neighbours;
+        if (requested === undefined)
+            return { ...defaults, hops: this.cfg.neighbourHops };
+        if (!Number.isInteger(requested.hops) || requested.hops < 0) {
+            throw new RangeError(`neighbours.hops must be a non-negative integer, got ${String(requested.hops)}`);
+        }
+        return { ...defaults, ...requested };
+    }
+    neighbourTerms(accepted, opts) {
+        if (!this.gaz.neighbours)
+            return [];
+        const found = new Map();
+        const neighbourOf = new Map();
+        const anchors = [...accepted.values()].filter((x) => x.direct && (opts.anchors === 'any' || x.strong));
+        for (const a of anchors) {
+            const anchor = this.neighbourAnchor(a.index, opts.liftFromSettlement);
+            if (anchor === undefined)
+                continue;
+            const anchorPlace = this.gaz.place(anchor);
+            for (const nb of this.gaz.neighbours(anchor, opts.hops)) {
+                const place = this.gaz.place(nb);
+                if (place.depth !== anchorPlace.depth || accepted.has(place.canonicalKey))
+                    continue;
+                const lifted = anchor !== a.index;
+                this.add(found, nb, this.cfg.scores.neighbour, {
+                    clause: `inferred from neighbour of ${anchorPlace.displayName}${lifted ? ` (via ${this.gaz.place(a.index).displayName})` : ''}`,
+                    method: 'gazetteer',
+                    score: this.cfg.scores.neighbour,
+                }, false);
+                if (!neighbourOf.has(place.canonicalKey))
+                    neighbourOf.set(place.canonicalKey, anchorPlace.canonicalKey);
+            }
+        }
+        return [...found.values()]
+            .map((a) => this.toTerm(a))
+            .map((t) => ({ ...t, relation: 'neighbour', neighbourOf: neighbourOf.get(t.canonicalKey) }))
+            .sort((x, y) => y.score - x.score || x.canonicalKey.localeCompare(y.canonicalKey));
+    }
+    neighbourAnchor(index, liftFromSettlement) {
+        if (!liftFromSettlement || !this.gaz.isLeaf(index))
+            return index;
+        return this.gaz.parentsOf(index)[0];
     }
     displayTitleForKey(key) {
         const idx = this.gaz.indexOfKey(key);
@@ -128,7 +195,12 @@ export class GazetteerResolver {
                     continue;
                 const idxs = this.gaz.exact(span);
                 if (idxs.length) {
-                    out.push({ idxs, spanWords: n, fuzzy: false, source, text: span });
+                    const cued = source === 'text' ? this.cuedIdxs(idxs, toks[i - 1], toks[i + n]) : [];
+                    const cueInSpan = n > 1 && toks.slice(i, i + n).some((w) => CUE_WORDS.has(w));
+                    if (cued.length)
+                        out.push({ idxs: cued, spanWords: n, fuzzy: false, source, text: span, cued: true });
+                    else
+                        out.push({ idxs, spanWords: n, fuzzy: false, source, text: span, ...(cueInSpan && { cueInSpan }) });
                     i += n;
                     matched = true;
                     break;
@@ -144,6 +216,20 @@ export class GazetteerResolver {
             }
         }
     }
+    cuedIdxs(idxs, before, after) {
+        const picked = new Set();
+        for (const [locale, cues] of this.cfg.tierCues) {
+            const depth = (before !== undefined ? cues.get(before) : undefined) ?? (after !== undefined ? cues.get(after) : undefined);
+            if (depth === undefined)
+                continue;
+            for (const idx of idxs) {
+                const place = this.gaz.place(idx);
+                if (place.languageCode === locale && place.depth === depth)
+                    picked.add(idx);
+            }
+        }
+        return [...picked];
+    }
     scanSubdivisions(text, out) {
         for (const sub of this.cfg.subdivisions) {
             const parent = this.gaz.indexOfKey(sub.parentKey);
@@ -156,6 +242,8 @@ export class GazetteerResolver {
     }
     accept(idx, m, adminInText) {
         if (m.source === 'structured')
+            return true;
+        if (m.cued)
             return true;
         if (m.spanWords >= 2)
             return true;
@@ -208,15 +296,16 @@ export class GazetteerResolver {
         const distinguished = this.gaz.isMajor(best) || this.corroborated(best, adminInText) || this.isPrimarySeat(best);
         return distinguished ? [best] : [];
     }
-    add(map, index, score, evidence, direct) {
+    add(map, index, score, evidence, direct, strong = false) {
         const key = this.gaz.place(index).canonicalKey;
         const existing = map.get(key);
         if (!existing) {
-            map.set(key, { index, score, direct, evidence: [evidence] });
+            map.set(key, { index, score, direct, evidence: [evidence], strong });
             return;
         }
         existing.evidence.push(evidence);
         existing.direct ||= direct;
+        existing.strong ||= strong;
         if (score > existing.score)
             existing.score = score;
     }

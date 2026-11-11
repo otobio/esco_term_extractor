@@ -8,11 +8,11 @@
  * structured-field path; `countryCode` applies the per-country gate. The gazetteer's
  * own `resolve()` is left untouched for direct/standalone use.
  */
-import type { GazetteerResolver } from '@term-extractor/gazetteer';
+import type { GazetteerResolver, ResolveOptions } from '@term-extractor/gazetteer';
 import type { Clause } from '../tokenizer.js';
 import type { ExtractedTerm } from '../types.js';
 export type LocationMode = 'unstructured' | 'structured';
 /** Install/override the global gazetteer resolver (production wiring, tests). Once
  *  called, disables the lazy auto-load from GAZETTEER_DIR. */
 export declare function setGazetteer(r: GazetteerResolver | undefined): void;
-export declare function inferLocation(clauses: Clause[], countryCode?: string, mode?: LocationMode): ExtractedTerm[];
+export declare function inferLocation(clauses: Clause[], countryCode?: string, mode?: LocationMode, options?: ResolveOptions): ExtractedTerm[];

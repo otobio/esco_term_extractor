@@ -25,7 +25,7 @@ function gazetteer() {
     }
     return resolver;
 }
-export function inferLocation(clauses, countryCode, mode = 'unstructured') {
+export function inferLocation(clauses, countryCode, mode = 'unstructured', options = {}) {
     const gaz = gazetteer();
     if (!gaz)
         return [];
@@ -34,7 +34,7 @@ export function inferLocation(clauses, countryCode, mode = 'unstructured') {
             .map((c) => c.text)
             .join(', ')
             .trim();
-        return value ? gaz.resolve([], value, countryCode) : [];
+        return value ? gaz.resolve([], value, countryCode, options) : [];
     }
-    return gaz.resolve(clauses, undefined, countryCode);
+    return gaz.resolve(clauses, undefined, countryCode, options);
 }

@@ -58,6 +58,8 @@ export interface ResolvedTerm {
     agreementCrossLingual?: boolean;
     verifyTargets?: string[];
     ancestors?: string[];
+    relation?: 'direct' | 'ancestor' | 'neighbour';
+    neighbourOf?: string;
 }
 export type CandidateSource = 'span' | 'residual' | 'clause';
 export declare const SOURCE_PREF: Record<CandidateSource, number>;

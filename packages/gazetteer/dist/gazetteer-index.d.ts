@@ -28,6 +28,7 @@ export interface GazetteerReader {
     isLeaf(index: number): boolean;
     isMajor(index: number): boolean;
     indexOfKey(key: string): number | undefined;
+    neighbours?(index: number, hops?: number): number[];
 }
 export declare class GazetteerIndex implements GazetteerReader {
     readonly places: GazetteerPlace[];

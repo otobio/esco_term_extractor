@@ -1,0 +1,729 @@
+{
+ "ro": {
+  "cases": [
+   {
+    "place": "bucuresti",
+    "neighbours": [
+     "ilfov"
+    ]
+   },
+   {
+    "place": "botosani",
+    "neighbours": [
+     "iasi",
+     "suceava"
+    ]
+   },
+   {
+    "place": "mehedinti",
+    "neighbours": [
+     "caras_severin",
+     "dolj",
+     "gorj"
+    ]
+   },
+   {
+    "place": "timis",
+    "neighbours": [
+     "arad",
+     "caras_severin",
+     "hunedoara"
+    ]
+   },
+   {
+    "place": "dolj",
+    "neighbours": [
+     "gorj",
+     "mehedinti",
+     "olt",
+     "valcea"
+    ]
+   },
+   {
+    "place": "brasov",
+    "neighbours": [
+     "arges",
+     "buzau",
+     "covasna",
+     "dambovita",
+     "harghita",
+     "mures",
+     "prahova",
+     "sibiu"
+    ]
+   },
+   {
+    "place": "cluj",
+    "neighbours": [
+     "alba",
+     "bihor",
+     "bistrita_nasaud",
+     "maramures",
+     "mures",
+     "salaj"
+    ]
+   },
+   {
+    "place": "iasi",
+    "neighbours": [
+     "botosani",
+     "neamt",
+     "suceava",
+     "vaslui"
+    ]
+   },
+   {
+    "place": "galati",
+    "neighbours": [
+     "braila",
+     "tulcea",
+     "vaslui",
+     "vrancea"
+    ]
+   },
+   {
+    "place": "giurgiu",
+    "neighbours": [
+     "calarasi",
+     "dambovita",
+     "ilfov",
+     "teleorman"
+    ]
+   },
+   {
+    "place": "valcea",
+    "neighbours": [
+     "alba",
+     "arges",
+     "dolj",
+     "gorj",
+     "hunedoara",
+     "olt",
+     "sibiu"
+    ]
+   },
+   {
+    "place": "satu_mare",
+    "neighbours": [
+     "bihor",
+     "maramures",
+     "salaj"
+    ]
+   }
+  ],
+  "twoHop": [
+   {
+    "place": "bucuresti",
+    "neighbours": [
+     "calarasi",
+     "dambovita",
+     "giurgiu",
+     "ialomita",
+     "ilfov",
+     "prahova"
+    ]
+   },
+   {
+    "place": "botosani",
+    "neighbours": [
+     "bistrita_nasaud",
+     "harghita",
+     "iasi",
+     "maramures",
+     "mures",
+     "neamt",
+     "suceava",
+     "vaslui"
+    ]
+   }
+  ]
+ },
+ "hu": {
+  "cases": [
+   {
+    "place": "budapest",
+    "neighbours": [
+     "pest_megye"
+    ]
+   },
+   {
+    "place": "zala_megye",
+    "neighbours": [
+     "somogy_megye",
+     "vas_megye",
+     "veszprem_megye"
+    ]
+   },
+   {
+    "place": "szabolcs_szatmar_bereg",
+    "neighbours": [
+     "borsod_abauj_zemplen_county",
+     "hajdu_bihar"
+    ]
+   },
+   {
+    "place": "baranya_county",
+    "neighbours": [
+     "bacs_kiskun_county",
+     "somogy_megye",
+     "tolna_megye"
+    ]
+   },
+   {
+    "place": "bekes_county",
+    "neighbours": [
+     "csongrad_megye",
+     "hajdu_bihar",
+     "jasz_nagykun_szolnok"
+    ]
+   },
+   {
+    "place": "gyor_moson_sopron_megye",
+    "neighbours": [
+     "komarom_esztergom",
+     "vas_megye",
+     "veszprem_megye"
+    ]
+   },
+   {
+    "place": "nograd_megye",
+    "neighbours": [
+     "borsod_abauj_zemplen_county",
+     "heves_megye",
+     "pest_megye"
+    ]
+   },
+   {
+    "place": "tolna_megye",
+    "neighbours": [
+     "bacs_kiskun_county",
+     "baranya_county",
+     "fejer_megye",
+     "somogy_megye"
+    ]
+   },
+   {
+    "place": "pest_megye",
+    "neighbours": [
+     "bacs_kiskun_county",
+     "budapest",
+     "fejer_megye",
+     "heves_megye",
+     "jasz_nagykun_szolnok",
+     "komarom_esztergom",
+     "nograd_megye"
+    ]
+   },
+   {
+    "place": "vas_megye",
+    "neighbours": [
+     "gyor_moson_sopron_megye",
+     "veszprem_megye",
+     "zala_megye"
+    ]
+   },
+   {
+    "place": "fejer_megye",
+    "neighbours": [
+     "bacs_kiskun_county",
+     "komarom_esztergom",
+     "pest_megye",
+     "somogy_megye",
+     "tolna_megye",
+     "veszprem_megye"
+    ]
+   }
+  ],
+  "twoHop": [
+   {
+    "place": "budapest",
+    "neighbours": [
+     "bacs_kiskun_county",
+     "fejer_megye",
+     "heves_megye",
+     "jasz_nagykun_szolnok",
+     "komarom_esztergom",
+     "nograd_megye",
+     "pest_megye"
+    ]
+   },
+   {
+    "place": "szabolcs_szatmar_bereg",
+    "neighbours": [
+     "bekes_county",
+     "borsod_abauj_zemplen_county",
+     "hajdu_bihar",
+     "heves_megye",
+     "jasz_nagykun_szolnok",
+     "nograd_megye"
+    ]
+   }
+  ]
+ },
+ "et": {
+  "cases": [
+   {
+    "place": "hiiumaa",
+    "neighbours": [
+     "laanemaa",
+     "saaremaa"
+    ]
+   },
+   {
+    "place": "saaremaa",
+    "neighbours": [
+     "hiiumaa",
+     "parnumaa"
+    ]
+   },
+   {
+    "place": "ida_virumaa",
+    "neighbours": [
+     "jogevamaa",
+     "laane_virumaa"
+    ]
+   },
+   {
+    "place": "vorumaa",
+    "neighbours": [
+     "polvamaa",
+     "valgamaa"
+    ]
+   },
+   {
+    "place": "polvamaa",
+    "neighbours": [
+     "tartumaa",
+     "valgamaa",
+     "vorumaa"
+    ]
+   },
+   {
+    "place": "laane_virumaa",
+    "neighbours": [
+     "harjumaa",
+     "ida_virumaa",
+     "jarvamaa",
+     "jogevamaa"
+    ]
+   },
+   {
+    "place": "tartumaa",
+    "neighbours": [
+     "jogevamaa",
+     "polvamaa",
+     "valgamaa",
+     "viljandimaa"
+    ]
+   },
+   {
+    "place": "harjumaa",
+    "neighbours": [
+     "jarvamaa",
+     "laane_virumaa",
+     "laanemaa",
+     "raplamaa"
+    ]
+   },
+   {
+    "place": "parnumaa",
+    "neighbours": [
+     "jarvamaa",
+     "laanemaa",
+     "raplamaa",
+     "saaremaa",
+     "viljandimaa"
+    ]
+   },
+   {
+    "place": "jarvamaa",
+    "neighbours": [
+     "harjumaa",
+     "jogevamaa",
+     "laane_virumaa",
+     "parnumaa",
+     "raplamaa",
+     "viljandimaa"
+    ]
+   },
+   {
+    "place": "raplamaa",
+    "neighbours": [
+     "harjumaa",
+     "jarvamaa",
+     "laanemaa",
+     "parnumaa"
+    ]
+   }
+  ],
+  "twoHop": [
+   {
+    "place": "hiiumaa",
+    "neighbours": [
+     "harjumaa",
+     "laanemaa",
+     "parnumaa",
+     "raplamaa",
+     "saaremaa"
+    ]
+   },
+   {
+    "place": "vorumaa",
+    "neighbours": [
+     "polvamaa",
+     "tartumaa",
+     "valgamaa",
+     "viljandimaa"
+    ]
+   }
+  ]
+ },
+ "lv": {
+  "cases": [
+   {
+    "place": "daugavpils",
+    "neighbours": [
+     "augsdaugavas_novads"
+    ]
+   },
+   {
+    "place": "liepaja",
+    "neighbours": [
+     "dienvidkurzemes_novads"
+    ]
+   },
+   {
+    "place": "jelgava",
+    "neighbours": [
+     "jelgavas_novads"
+    ]
+   },
+   {
+    "place": "rezekne",
+    "neighbours": [
+     "rezeknes_novads"
+    ]
+   },
+   {
+    "place": "ventspils",
+    "neighbours": [
+     "ventspils_novads"
+    ]
+   },
+   {
+    "place": "riga",
+    "neighbours": [
+     "adazu_novads",
+     "jurmala",
+     "kekavas_novads",
+     "marupes_novads",
+     "olaines_novads",
+     "ropazu_novads",
+     "salaspils_novads"
+    ]
+   },
+   {
+    "place": "jurmala",
+    "neighbours": [
+     "marupes_novads",
+     "riga",
+     "tukuma_novads"
+    ]
+   },
+   {
+    "place": "valkas_novads",
+    "neighbours": [
+     "smiltenes_novads",
+     "valmiera"
+    ]
+   },
+   {
+    "place": "saulkrastu_novads",
+    "neighbours": [
+     "adazu_novads",
+     "limbazu_novads",
+     "siguldas_novads"
+    ]
+   },
+   {
+    "place": "talsu_novads",
+    "neighbours": [
+     "kuldigas_novads",
+     "tukuma_novads",
+     "ventspils_novads"
+    ]
+   },
+   {
+    "place": "tukuma_novads",
+    "neighbours": [
+     "dobeles_novads",
+     "jelgavas_novads",
+     "jurmala",
+     "kuldigas_novads",
+     "marupes_novads",
+     "saldus_novads",
+     "talsu_novads"
+    ]
+   },
+   {
+    "place": "valmiera",
+    "neighbours": [
+     "cesu_novads",
+     "limbazu_novads",
+     "smiltenes_novads",
+     "valkas_novads"
+    ]
+   }
+  ],
+  "twoHop": [
+   {
+    "place": "daugavpils",
+    "neighbours": [
+     "augsdaugavas_novads",
+     "jekabpils_novads",
+     "kraslavas_novads",
+     "livanu_novads",
+     "preilu_novads"
+    ]
+   },
+   {
+    "place": "liepaja",
+    "neighbours": [
+     "dienvidkurzemes_novads",
+     "kuldigas_novads",
+     "saldus_novads",
+     "ventspils_novads"
+    ]
+   }
+  ]
+ },
+ "lt": {
+  "cases": [
+   {
+    "place": "alytus_county",
+    "neighbours": [
+     "kaunas_county",
+     "marijampole_county",
+     "vilnius_county"
+    ]
+   },
+   {
+    "place": "kaunas_county",
+    "neighbours": [
+     "alytus_county",
+     "marijampole_county",
+     "panevezys",
+     "siauliai_county",
+     "taurage_county",
+     "vilnius_county"
+    ]
+   },
+   {
+    "place": "klaipeda_county",
+    "neighbours": [
+     "taurage_county",
+     "telsiai_county"
+    ]
+   },
+   {
+    "place": "marijampole_county",
+    "neighbours": [
+     "alytus_county",
+     "kaunas_county",
+     "taurage_county"
+    ]
+   },
+   {
+    "place": "panevezys",
+    "neighbours": [
+     "kaunas_county",
+     "siauliai_county",
+     "utena_county",
+     "vilnius_county"
+    ]
+   },
+   {
+    "place": "siauliai_county",
+    "neighbours": [
+     "kaunas_county",
+     "panevezys",
+     "taurage_county",
+     "telsiai_county"
+    ]
+   },
+   {
+    "place": "taurage_county",
+    "neighbours": [
+     "kaunas_county",
+     "klaipeda_county",
+     "marijampole_county",
+     "siauliai_county",
+     "telsiai_county"
+    ]
+   },
+   {
+    "place": "telsiai_county",
+    "neighbours": [
+     "klaipeda_county",
+     "siauliai_county",
+     "taurage_county"
+    ]
+   },
+   {
+    "place": "utena_county",
+    "neighbours": [
+     "panevezys",
+     "vilnius_county"
+    ]
+   },
+   {
+    "place": "vilnius_county",
+    "neighbours": [
+     "alytus_county",
+     "kaunas_county",
+     "panevezys",
+     "utena_county"
+    ]
+   }
+  ],
+  "twoHop": [
+   {
+    "place": "klaipeda_county",
+    "neighbours": [
+     "kaunas_county",
+     "marijampole_county",
+     "siauliai_county",
+     "taurage_county",
+     "telsiai_county"
+    ]
+   },
+   {
+    "place": "utena_county",
+    "neighbours": [
+     "alytus_county",
+     "kaunas_county",
+     "panevezys",
+     "siauliai_county",
+     "vilnius_county"
+    ]
+   }
+  ]
+ },
+ "ng": {
+  "cases": [
+   {
+    "place": "lagos_state",
+    "neighbours": [
+     "ogun_state"
+    ]
+   },
+   {
+    "place": "sokoto_state",
+    "neighbours": [
+     "kebbi_state",
+     "zamfara_state"
+    ]
+   },
+   {
+    "place": "bayelsa_state",
+    "neighbours": [
+     "delta_state",
+     "rivers_state"
+    ]
+   },
+   {
+    "place": "imo_state",
+    "neighbours": [
+     "abia_state",
+     "anambra_state",
+     "rivers_state"
+    ]
+   },
+   {
+    "place": "oyo_state",
+    "neighbours": [
+     "kwara_state",
+     "ogun_state",
+     "osun_state"
+    ]
+   },
+   {
+    "place": "federal_capital_territory",
+    "neighbours": [
+     "kaduna_state",
+     "kogi_state",
+     "nasarawa_state",
+     "niger_state"
+    ]
+   },
+   {
+    "place": "kano_state",
+    "neighbours": [
+     "bauchi_state",
+     "jigawa_state",
+     "kaduna_state",
+     "katsina_state"
+    ]
+   },
+   {
+    "place": "borno_state",
+    "neighbours": [
+     "adamawa_state",
+     "gombe_state",
+     "yobe_state"
+    ]
+   },
+   {
+    "place": "jigawa_state",
+    "neighbours": [
+     "bauchi_state",
+     "kano_state",
+     "katsina_state",
+     "yobe_state"
+    ]
+   },
+   {
+    "place": "zamfara_state",
+    "neighbours": [
+     "kaduna_state",
+     "katsina_state",
+     "kebbi_state",
+     "niger_state",
+     "sokoto_state"
+    ]
+   },
+   {
+    "place": "ondo_state",
+    "neighbours": [
+     "delta_state",
+     "edo",
+     "ekiti_state",
+     "kogi_state",
+     "ogun_state",
+     "osun_state"
+    ]
+   }
+  ],
+  "twoHop": [
+   {
+    "place": "lagos_state",
+    "neighbours": [
+     "ogun_state",
+     "ondo_state",
+     "osun_state",
+     "oyo_state"
+    ]
+   },
+   {
+    "place": "sokoto_state",
+    "neighbours": [
+     "kaduna_state",
+     "katsina_state",
+     "kebbi_state",
+     "niger_state",
+     "zamfara_state"
+    ]
+   }
+  ]
+ }
+}

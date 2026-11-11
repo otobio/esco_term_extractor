@@ -4,8 +4,11 @@
  * The resolver itself takes pre-split clauses; the host tokenizes in production.
  *
  * Splits on line breaks, common punctuation/bullets/slashes, and the "and"/"or"
- * conjunctions across en/ro/hu/et (whole words only).
+ * conjunctions across en/ro/hu/et (whole words only). `splitLocationClauses` first
+ * keeps a tier-cue word's period or colon ("jud. Alba", "Județ: Alba") from splitting the cue off its name.
  */
+import { normalizeText } from './normalize.js';
+import { TIER_CUES } from './patterns.js';
 import type { Clause } from './types.js';
 
 const CLAUSE_SPLIT = /[\r\n\t.,;:•·▪‣◦•|/]+|\s+(?:and|or|și|si|sau|és|es|vagy|ja|või|voi)\s+/giu;
@@ -20,4 +23,14 @@ export function splitClauses(text: string, source: string): Clause[] {
     out.push({ text: clause.length > 160 ? clause.slice(0, 160) : clause, source });
   }
   return out;
+}
+
+const CUE_WORDS = new Set([...TIER_CUES.values()].flatMap((cues) => [...cues.keys()]));
+const CUE_PUNCTUATION = /(\p{L}+)[.:]+(\s*)(?=\p{L})/gu;
+
+export function splitLocationClauses(text: string, source: string): Clause[] {
+  const joined = text.replace(CUE_PUNCTUATION, (m, word: string, gap: string) =>
+    CUE_WORDS.has(normalizeText(word)) ? `${word}${gap || ' '}` : m,
+  );
+  return splitClauses(joined, source);
 }

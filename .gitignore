@@ -12,3 +12,9 @@ node_modules
 data/gold.json
 # CocoIndex Code (ccc)
 /.cocoindex_code/
+
+# OSM extracts for gazetteer boundary build
+packages/gazetteer/.cache/
+
+# macOS
+.DS_Store

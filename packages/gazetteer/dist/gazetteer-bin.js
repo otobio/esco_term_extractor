@@ -10,11 +10,14 @@
  *
  * Layout (all offsets absolute, numeric sections 4-byte aligned):
  *   header: magic "GZB1" · u32 version · u32 placeCount · u32 surfCount ·
- *           u32 countryDictCount · u32 sectionOffset[18]
+ *           u32 countryDictCount · u32 sectionOffset[20]
  *   sections: countryDict · depth(u8) · kind(u8) · country(u8) · flags(u8) ·
  *   population(i32) · prominence(u32) · parent(i32) · ancOff(u32) · ancestors(i32) ·
  *   keyOff(u32) · keyBlob · nameOff(u32) · nameBlob · surfOff(u32) · postOff(u32) ·
- *   postings(i32) · surfBlob
+ *   postings(i32) · surfBlob · adjOff(u32) · adjacency(i32)
+ *
+ * adjacency is a symmetric CSR of same-depth border neighbours (from
+ * data/boundaries/*.adjacency.json); places without edges have empty rows.
  *
  * flags bits: 1 capital · 2 seat · 4 dominant · 8 stopword · 16 isLeaf · 32 isMajor.
  * isLeaf/isMajor are PRECOMPUTED at pack time (isMajor = container | capital | seat |
@@ -34,14 +37,14 @@ import { timed } from '@term-extractor/utils/perf';
 import { GazetteerIndex } from './gazetteer-index.js';
 import { GAZETTEER_CONFIG, GazetteerResolver } from './resolver.js';
 const MAGIC = 0x475a4231; // "GZB1"
-const VERSION = 1;
+const VERSION = 2;
 const KIND_CODE = { country: 0, admin1: 1, admin2: 2, admin3: 3, settlement: 4 };
 const F_CAPITAL = 1, F_SEAT = 2, F_DOMINANT = 4, F_STOPWORD = 8, F_LEAF = 16, F_MAJOR = 32;
-const NUM_SECTIONS = 18;
+const NUM_SECTIONS = 20;
 const align4 = (n) => (n + 3) & ~3;
 // ─────────────────────────────────────────────────────────────────────── pack
 /** Build the GZB buffer from the curated dataset records. Pure. */
-export function pack(records) {
+export function pack(records, edges = []) {
     const n = records.length;
     const idxOf = new Map();
     records.forEach((r, i) => idxOf.set(r.key, i));
@@ -148,6 +151,24 @@ export function pack(records) {
         dictParts.push(Buffer.from([b.length]), b);
     }
     const countryDict = Buffer.concat(dictParts);
+    const neighboursOf = Array.from({ length: n }, () => new Set());
+    for (const [ka, kb] of edges) {
+        const a = idxOf.get(ka);
+        const b = idxOf.get(kb);
+        if (a === undefined || b === undefined || a === b)
+            continue;
+        neighboursOf[a].add(b);
+        neighboursOf[b].add(a);
+    }
+    const adjOff = Buffer.alloc((n + 1) * 4);
+    const adjList = [];
+    neighboursOf.forEach((set, i) => {
+        adjOff.writeUInt32LE(adjList.length, i * 4);
+        adjList.push(...[...set].sort((x, y) => x - y));
+    });
+    adjOff.writeUInt32LE(adjList.length, n * 4);
+    const adjacency = Buffer.alloc(adjList.length * 4);
+    adjList.forEach((v, i) => adjacency.writeInt32LE(v, i * 4));
     // assemble: header then sections (numeric sections 4-aligned)
     const sections = [
         countryDict,
@@ -168,6 +189,8 @@ export function pack(records) {
         postOff,
         postings,
         surfBlob,
+        adjOff,
+        adjacency,
     ];
     const headerSize = 4 + 4 * 4 + NUM_SECTIONS * 4; // magic + 4 counts + offsets
     const offsets = [];
@@ -203,6 +226,8 @@ export class GazetteerBin {
     postOff;
     postings;
     surfBlob;
+    adjOff;
+    adjacency;
     countryDict;
     keyToIdx;
     fuzzyIdx;
@@ -234,6 +259,8 @@ export class GazetteerBin {
         this.postOff = new Uint32Array(ab, off(15), s + 1);
         this.postings = new Int32Array(ab, off(16), this.postOff[s]);
         this.surfBlob = new Uint8Array(ab, off(17), this.surfOff[s]);
+        this.adjOff = new Uint32Array(ab, off(18), n + 1);
+        this.adjacency = new Int32Array(ab, off(19), this.adjOff[n]);
         // country dict
         this.countryDict = [];
         let p = off(0);
@@ -288,6 +315,24 @@ export class GazetteerBin {
     }
     parentsOf(i) {
         return Array.from(this.ancestors.subarray(this.ancOff[i], this.ancOff[i + 1]));
+    }
+    neighbours(i, hops = 1) {
+        const seen = new Set([i]);
+        let frontier = [i];
+        for (let hop = 0; hop < hops && frontier.length; hop++) {
+            const next = [];
+            for (const place of frontier) {
+                for (const nb of this.adjacency.subarray(this.adjOff[place], this.adjOff[place + 1])) {
+                    if (seen.has(nb))
+                        continue;
+                    seen.add(nb);
+                    next.push(nb);
+                }
+            }
+            frontier = next;
+        }
+        seen.delete(i);
+        return [...seen].sort((a, b) => a - b);
     }
     isLeaf(i) {
         return (this.flags[i] & F_LEAF) !== 0;
@@ -443,12 +488,24 @@ function bounded(a, b, max) {
     return prev[b.length];
 }
 // ───────────────────────────────────────────────────────────────────────── CLI
+async function loadBoundaryEdges(dir) {
+    const { readdir } = await import('node:fs/promises');
+    const files = (await readdir(dir).catch(() => [])).filter((f) => f.endsWith('.adjacency.json')).sort();
+    const edges = [];
+    for (const file of files) {
+        const doc = JSON.parse(await readFile(join(dir, file), 'utf8'));
+        for (const level of doc.levels)
+            edges.push(...level.edges);
+    }
+    return edges;
+}
 async function main() {
     const { values, positionals } = parseArgs({
         allowPositionals: true,
         options: {
             file: { type: 'string', default: 'data/location' },
             out: { type: 'string', default: 'data/gazetteer.gzb' },
+            boundaries: { type: 'string', default: 'data/boundaries' },
         },
     });
     if ((positionals[0] ?? 'pack') !== 'pack') {
@@ -457,9 +514,10 @@ async function main() {
     }
     const { loadFile } = await import('./location-store.js'); // dataset-builder dep kept out of the runtime graph
     const { records } = await loadFile(values.file);
-    const buf = pack(records);
+    const edges = await loadBoundaryEdges(values.boundaries);
+    const buf = pack(records, edges);
     await writeFile(values.out, buf);
-    console.log(`packed ${records.length} places → ${values.out} (${(buf.length / 1024).toFixed(0)} KB)`);
+    console.log(`packed ${records.length} places, ${edges.length} border edges → ${values.out} (${(buf.length / 1024).toFixed(0)} KB)`);
 }
 const invokedDirectly = process.argv[1] != null && import.meta.url === `file://${process.argv[1]}`;
 if (invokedDirectly)

@@ -1,4 +1,4 @@
-import type { GazetteerResolver } from '@term-extractor/gazetteer';
+import type { GazetteerResolver, NeighbourOptions } from '@term-extractor/gazetteer';
 import { OccupationCapabilityMap } from '../derive/capabilities.js';
 import { CollarMap } from '../derive/collar.js';
 import { DisplayTitleStore } from '../display-titles.js';
@@ -28,6 +28,10 @@ export interface CanonicalMatch {
     /** Location only: admin ancestors of a directly matched place, nearest first.
      *  Absent on ancestor entries emitted by hierarchy expansion. */
     ancestors?: string[];
+    /** Location only, present when neighbours were requested: how the place relates to the input. */
+    relation?: 'direct' | 'ancestor' | 'neighbour';
+    /** Location neighbours only: key of the matched (or lifted parent) place this one borders. */
+    neighbourOf?: string;
 }
 export interface SalaryRangeMatch {
     minAmount: number | null;
@@ -58,6 +62,8 @@ export interface DeriveRequest {
     countryCode?: string;
     /** Resolved canonical job_function slug used as title-profile context for occupation disambiguation. */
     jobFunction?: string;
+    /** Location bucket only: also return same-depth border neighbours of matched places. */
+    neighbours?: NeighbourOptions;
 }
 export interface RuntimeConfig extends OpenSearchClientOptions {
     /** Directory holding the lexical + gazetteer snapshots (defaults to the packaged data). */
@@ -87,12 +93,15 @@ export interface DeriveOptions {
     bucket?: SearchBucket;
     profile?: string;
     mode?: string;
+    neighbours?: NeighbourOptions;
 }
 export interface BatchOptions {
     runtime: Runtime;
     locale?: string;
     /** Gazetteer COUNTRY gate (ro/ng/hu/ee), distinct from `locale`; defaults to `locale`. */
     countryCode?: string;
+    /** Location only: neighbours of matched places; a request's own `neighbours` wins. */
+    neighbours?: NeighbourOptions;
 }
 export interface AnalyzeJobListingOptions extends BatchOptions {
     /** Restrict canonical extraction to this subset (default: every bucket but occupation).

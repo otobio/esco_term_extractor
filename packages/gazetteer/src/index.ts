@@ -12,5 +12,13 @@ export * from './location-store.js';
 export * from './patterns.js';
 export * from './place.js';
 export * from './resolver.js';
-export { splitClauses } from './tokenizer.js';
-export type { Clause, DictionaryTerm, ExtractedTerm, MatchEvidence, SupportedLanguage } from './types.js';
+export { splitClauses, splitLocationClauses } from './tokenizer.js';
+export type {
+  Clause,
+  DictionaryTerm,
+  ExtractedTerm,
+  MatchEvidence,
+  NeighbourOptions,
+  ResolveOptions,
+  SupportedLanguage,
+} from './types.js';

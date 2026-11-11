@@ -9,7 +9,7 @@
  * own `resolve()` is left untouched for direct/standalone use.
  */
 
-import type { GazetteerResolver } from '@term-extractor/gazetteer';
+import type { GazetteerResolver, ResolveOptions } from '@term-extractor/gazetteer';
 import { openGazetteerSync } from '@term-extractor/gazetteer';
 import type { Clause } from '../tokenizer.js';
 import type { ExtractedTerm } from '../types.js';
@@ -39,6 +39,7 @@ export function inferLocation(
   clauses: Clause[],
   countryCode?: string,
   mode: LocationMode = 'unstructured',
+  options: ResolveOptions = {},
 ): ExtractedTerm[] {
   const gaz = gazetteer();
   if (!gaz) return [];
@@ -47,7 +48,7 @@ export function inferLocation(
       .map((c) => c.text)
       .join(', ')
       .trim();
-    return value ? gaz.resolve([], value, countryCode) : [];
+    return value ? gaz.resolve([], value, countryCode, options) : [];
   }
-  return gaz.resolve(clauses, undefined, countryCode);
+  return gaz.resolve(clauses, undefined, countryCode, options);
 }

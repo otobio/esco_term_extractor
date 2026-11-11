@@ -29,6 +29,11 @@
  *   npm run match -- analyze --locale en --buckets capabilities,benefits "Strong SQL and Python skills."
  *   npm run match -- analyze --locale ro $'Candidatul Ideal\nCerinte:\nPython\nSQL\n\nCe iti oferim?\nTichete de masa'
  *
+ * Neighbours (location only, same-depth border neighbours; needs a tier cue or structured place to anchor):
+ *   npm run match -- analyze --locale ro --neighbours 1 "Sales Manager, jud. Alba"
+ *   npm run match -- --profile title --locale ro --neighbours 1 --lift "Sofer Cluj-Napoca"
+ *   - `--neighbours <n>` hops (default off); `--lift` also expands a matched settlement through its parent unit.
+ *
  * Notes:
  *   - `analyze` calls the SAME ingest API path as production: `analyzeJobListing(text, opts)`.
  *   - The CLI adds local debug output only: parsed sections, section scores, and section reasons.
@@ -260,7 +265,7 @@ function renderProfile(result: ProfileResult): void {
   console.log(dim(`\n  clauses: ${result.clauses.map((c) => `"${c}"`).join(' · ')}`));
   let any = false;
   for (const bucket of ALL_BUCKETS) {
-    const rows = (result.byBucket[bucket] ?? []).slice(0, 5);
+    const rows = (result.byBucket[bucket] ?? []).slice(0, bucket === 'location' ? 20 : 5);
     if (!rows.length) continue;
     any = true;
     const max = rows[0].score;
@@ -281,7 +286,8 @@ function renderProfile(result: ProfileResult): void {
       // Show the (tagged bucket, span) the decision came from — so a bad result
       // reads as weak-match (clean span, wrong term) vs weak-span (noisy surface),
       // and confirms the matcher resolved within the requested bucket.
-      const suffix = `  ${stamp}${cyan('◂')} ${dim(`[${bucket}] "${span}"`)}`;
+      const relation = r.relation ? ` ${r.relation}${r.neighbourOf ? `→${r.neighbourOf}` : ''}` : '';
+      const suffix = `  ${stamp}${cyan('◂')} ${dim(`[${bucket}${relation}] "${span}"`)}`;
       console.log(row(r.score, max, r.status, r.status === 'resolved' ? green : yellow, r.name, r.key, r.lang, suffix));
     }
   }
@@ -330,14 +336,17 @@ function renderAnalysis(matches: CanonicalMatch[], salaryRanges: SalaryRangeMatc
 
   let any = false;
   for (const bucket of ALL_BUCKETS) {
-    const rows = (byBucket.get(bucket) ?? []).sort((a, b) => b.confidence - a.confidence).slice(0, 10);
+    const rows = (byBucket.get(bucket) ?? [])
+      .sort((a, b) => b.confidence - a.confidence)
+      .slice(0, bucket === 'location' ? 20 : 10);
     if (!rows.length) continue;
     any = true;
     const max = rows[0].confidence;
     console.log('');
     console.log(`${bold(cyan(bucket))} ${dim(`(${rows.length})`)}`);
     for (const r of rows) {
-      const suffix = `  ${cyan('◂')} ${dim(`[${r.evidenceSignal}] "${r.matchedAlias}"`)}`;
+      const relation = r.relation ? ` ${r.relation}${r.neighbourOf ? `→${r.neighbourOf}` : ''}` : '';
+      const suffix = `  ${cyan('◂')} ${dim(`[${r.evidenceSignal}${relation}] "${r.matchedAlias}"`)}`;
       console.log(
         row(
           r.confidence,
@@ -419,6 +428,11 @@ async function main(): Promise<void> {
   args = verify.rest;
   const buckets = takeFlag(args, '--buckets');
   args = buckets.rest;
+  const hops = takeFlag(args, '--neighbours');
+  args = hops.rest;
+  const lift = takeBool(args, '--lift');
+  args = lift.rest;
+  const neighbours = hops.value ? { hops: Number(hops.value), liftFromSettlement: lift.present } : undefined;
   const client = createOpenSearchClient();
 
   // Optional profile pipeline (title …). Without --profile, behavior is unchanged.
@@ -432,6 +446,7 @@ async function main(): Promise<void> {
       gazetteer,
       locale: locale.value,
       countryCode: country.value, // explicit country gate; falls back to locale in resolveTitle
+      ...(neighbours && { neighbours }),
       verify: verify.present ? makeVerifier() : undefined,
     });
     renderProfile(result);
@@ -456,6 +471,7 @@ async function main(): Promise<void> {
       locale: locale.value,
       countryCode: country.value,
       buckets: parseBuckets(buckets.value),
+      ...(neighbours && { neighbours }),
     });
     renderSections(text, locale.value);
     renderAnalysis(analysis.matches, analysis.salaryRanges);

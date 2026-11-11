@@ -11,4 +11,4 @@ export * from './location-store.js';
 export * from './patterns.js';
 export * from './place.js';
 export * from './resolver.js';
-export { splitClauses } from './tokenizer.js';
+export { splitClauses, splitLocationClauses } from './tokenizer.js';

@@ -66,7 +66,7 @@ export declare function readGeonames(dir: string, files?: GeonamesCountryFile[])
  * detect a structured location field naming a country other than the listing's own
  * (see `abroadFromLocation` in src/ingest/index.ts). Unlike DEFAULT_GEONAMES this has
  * no admin/settlement hierarchy, just a country node with locale exonym surfaces.
- * RO/HU/EE/NG are deliberately excluded — they already have full hierarchies under
+ * RO/HU/EE/NG/LV/LT are deliberately excluded — they already have full hierarchies under
  * those codes, so re-adding them here would collide on both countryCode and key.
  */
 export interface CountryDef {
@@ -75,7 +75,7 @@ export interface CountryDef {
     aliases?: string[];
 }
 /** Foreign countries we want to recognize as country-level signals.
- *  The four with full hierarchies (ro/hu/et/ng) are excluded here; the rest are
+ *  The six with full hierarchies (ro/hu/et/ng/lv/lt) are excluded here; the rest are
  *  synthetic country rows that get added to the DB during the build. */
 export declare const DEFAULT_EUROPEAN_COUNTRIES: CountryDef[];
 /**
@@ -169,6 +169,6 @@ export interface MysqlSink {
     password?: string;
     database?: string;
 }
-/** Create the schema, replace all rows, and record a build_run. Full rebuild. */
+/** Create the schema, upsert rows by natural key (never deletes), and record a build_run. */
 export declare function writeMysql(cfg: MysqlSink, records: LocationRecord[], meta: DatasetMeta): Promise<void>;
 export declare function statsMysql(cfg: MysqlSink): Promise<void>;

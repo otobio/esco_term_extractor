@@ -27,6 +27,11 @@ export interface LocalePatterns {
    *  {@link SpecificityTemplate}); adding coverage for a new shape is a template
    *  reference here, not new resolver code. */
   specificityTemplates?: SpecificityTemplate[];
+  /** Words that name an admin tier when written next to a place ("jud. Iasi",
+   *  "Pest megye", "Lagos State"): normalized cue -> the depth it selects. Only words
+   *  that cannot also be the place's own distinguishing name belong here (LV
+   *  "novads" is excluded: state cities and municipalities share names). */
+  tierCues?: { depth: number; words: string[] }[];
 }
 
 /**
@@ -68,6 +73,10 @@ export const TEMPLATE_CITY_COUNTRY = specificityTemplate('city_country', '{DEPTH
 // --------------------------------------------------------------------------- RO
 const RO: LocalePatterns = {
   language: 'ro',
+  tierCues: [
+    { depth: 1, words: ['judet', 'judetul', 'judetului', 'jud', 'county'] },
+    { depth: 2, words: ['comuna', 'comunei', 'oras', 'orasul', 'orasului', 'municipiul', 'municipiului'] },
+  ],
   majorCities: {
     'cluj napoca': 'cluj',
     timisoara: 'timis',
@@ -210,6 +219,10 @@ const RO: LocalePatterns = {
 // --------------------------------------------------------------------------- HU
 const HU: LocalePatterns = {
   language: 'hu',
+  tierCues: [
+    { depth: 1, words: ['megye', 'megyei', 'megyeben', 'megyebe', 'megyenek', 'county'] },
+    { depth: 2, words: ['varos', 'varosban', 'varosa', 'kozseg', 'kozsegben', 'telepules'] },
+  ],
   majorCities: {
     budapest: 'fovaros',
     debrecen: 'hajdu_bihar',
@@ -269,6 +282,10 @@ const HU: LocalePatterns = {
 // --------------------------------------------------------------------------- ET
 const ET: LocalePatterns = {
   language: 'et',
+  tierCues: [
+    { depth: 1, words: ['maakond', 'maakonna', 'maakonnas', 'maakonnast', 'maakonda', 'maakonnale', 'county'] },
+    { depth: 2, words: ['linn', 'linna', 'linnas', 'vald', 'valla', 'vallas'] },
+  ],
   // Tallinn is stored bare; the other seats are stored as "<City> linn" depth-2
   // municipalities (already trusted containers), so their bare seat name is exposed
   // as an exonym rather than a (dead) major-city promotion.
@@ -317,6 +334,7 @@ const ET: LocalePatterns = {
 // free-text mention is not a location signal (a corroborated one still resolves).
 const NG: LocalePatterns = {
   language: 'ng',
+  tierCues: [{ depth: 1, words: ['state'] }],
   majorCities: {
     ikeja: 'lagos',
     abuja: 'federal_capital_territory',
@@ -328,8 +346,30 @@ const NG: LocalePatterns = {
   stopNames: ['delta', 'plateau', 'niger'],
 };
 
+// --------------------------------------------------------------------------- LV
+const LV: LocalePatterns = {
+  language: 'lv',
+  majorCities: {},
+  stopNames: [],
+  tierCues: [
+    { depth: 1, words: ['county'] },
+    { depth: 2, words: ['pilseta', 'pilsetas', 'ciems', 'ciema'] },
+  ],
+};
+
+// --------------------------------------------------------------------------- LT
+const LT: LocalePatterns = {
+  language: 'lt',
+  majorCities: {},
+  stopNames: [],
+  tierCues: [
+    { depth: 1, words: ['apskritis', 'apskrities', 'county'] },
+    { depth: 2, words: ['miestas', 'miesto', 'miestelis', 'miestelio', 'savivaldybe', 'savivaldybes'] },
+  ],
+};
+
 // ------------------------------------------------------------------- merged view
-export const LOCALE_PATTERNS: readonly LocalePatterns[] = [RO, HU, ET, NG];
+export const LOCALE_PATTERNS: readonly LocalePatterns[] = [RO, HU, ET, NG, LV, LT];
 
 export const MAJOR_CITIES: ReadonlyMap<string, string> = new Map(
   LOCALE_PATTERNS.flatMap((l) => Object.entries(l.majorCities)),
@@ -344,6 +384,15 @@ export const SUBDIVISIONS: readonly { re: RegExp; parentKey: string }[] = LOCALE
 /** normalized exonym -> canonical key (merged across locales). */
 export const EXONYMS: ReadonlyMap<string, string> = new Map(
   LOCALE_PATTERNS.flatMap((l) => Object.entries(l.exonyms ?? {})),
+);
+
+/** language -> normalized cue word -> admin depth it selects (per locale: the same
+ *  word can name different tiers in different countries). */
+export const TIER_CUES: ReadonlyMap<SupportedLanguage, ReadonlyMap<string, number>> = new Map(
+  LOCALE_PATTERNS.map((l) => [
+    l.language,
+    new Map((l.tierCues ?? []).flatMap(({ depth, words }) => words.map((w) => [w, depth] as const))),
+  ]),
 );
 
 /** language -> its opted-in specificity templates (per-locale, not merged flat —

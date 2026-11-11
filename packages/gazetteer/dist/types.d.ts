@@ -4,7 +4,7 @@
  * The gazetteer only ever deals with the `location` bucket and its own `gazetteer`
  * method, so those fields are narrowed to exactly what it produces/consumes.
  */
-export type SupportedLanguage = 'ro' | 'en' | 'hu' | 'et' | 'ng' | 'global';
+export type SupportedLanguage = 'ro' | 'en' | 'hu' | 'et' | 'lv' | 'lt' | 'ng' | 'global';
 /** A clause of input text (the host app tokenizes; the gazetteer consumes). */
 export interface Clause {
     text: string;
@@ -40,4 +40,19 @@ export interface ExtractedTerm {
     /** Admin ancestors of a directly matched place, nearest first. Absent on entries
      *  added only by hierarchy expansion. */
     ancestors?: string[];
+    /** Set only when neighbour expansion is requested: why this entry is present. */
+    relation?: 'direct' | 'ancestor' | 'neighbour';
+    /** Neighbour entries only: key of the matched (or lifted parent) place they border. */
+    neighbourOf?: string;
+}
+export interface NeighbourOptions {
+    /** Non-negative integer; 0 disables expansion. */
+    hops: number;
+    /** Also expand from a directly matched settlement through its parent unit. */
+    liftFromSettlement?: boolean;
+    /** `strong` anchors only on structured input or tier-cued mentions (body text). */
+    anchors?: 'any' | 'strong';
+}
+export interface ResolveOptions {
+    neighbours?: NeighbourOptions;
 }

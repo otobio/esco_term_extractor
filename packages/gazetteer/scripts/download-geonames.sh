@@ -4,7 +4,7 @@ set -euo pipefail
 DIR="$(cd "$(dirname "$0")/.." && pwd)/data/geonames"
 mkdir -p "$DIR"
 BASE="https://download.geonames.org/export/dump"
-for c in RO NG HU EE; do
+for c in RO NG HU EE LV LT; do
   curl -fsS -o "$DIR/$c.zip" "$BASE/$c.zip"
   unzip -o -q "$DIR/$c.zip" "$c.txt" -d "$DIR" && rm -f "$DIR/$c.zip"
 done

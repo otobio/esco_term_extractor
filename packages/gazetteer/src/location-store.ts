@@ -141,6 +141,8 @@ export const DEFAULT_GEONAMES: GeonamesCountryFile[] = [
   { file: 'NG.txt', iso: 'NG', locale: 'ng', countryName: 'Nigeria' },
   { file: 'HU.txt', iso: 'HU', locale: 'hu', countryName: 'Hungary', aliases: ['Magyarország'] },
   { file: 'EE.txt', iso: 'EE', locale: 'et', countryName: 'Estonia' },
+  { file: 'LV.txt', iso: 'LV', locale: 'lv', countryName: 'Latvia', aliases: ['Lettország', 'Letonia', 'Lettorszag', 'Lati'] },
+  { file: 'LT.txt', iso: 'LT', locale: 'lt', countryName: 'Lithuania', aliases: ['Lituania', 'Litvania', 'Leedu'] },
 ];
 
 /** Keep only names we can match against RO/EN/HU/ET job text: has a Latin letter and
@@ -233,7 +235,7 @@ export async function readGeonames(dir: string, files: GeonamesCountryFile[] = D
  * detect a structured location field naming a country other than the listing's own
  * (see `abroadFromLocation` in src/ingest/index.ts). Unlike DEFAULT_GEONAMES this has
  * no admin/settlement hierarchy, just a country node with locale exonym surfaces.
- * RO/HU/EE/NG are deliberately excluded — they already have full hierarchies under
+ * RO/HU/EE/NG/LV/LT are deliberately excluded — they already have full hierarchies under
  * those codes, so re-adding them here would collide on both countryCode and key.
  */
 export interface CountryDef {
@@ -243,7 +245,7 @@ export interface CountryDef {
 }
 
 /** Foreign countries we want to recognize as country-level signals.
- *  The four with full hierarchies (ro/hu/et/ng) are excluded here; the rest are
+ *  The six with full hierarchies (ro/hu/et/ng/lv/lt) are excluded here; the rest are
  *  synthetic country rows that get added to the DB during the build. */
 export const DEFAULT_EUROPEAN_COUNTRIES: CountryDef[] = [
   { code: 'fr', name: 'France', aliases: ['Franta', 'Franța', 'Franciaország', 'Franciaorszag', 'Prantsusmaa'] },
@@ -295,8 +297,6 @@ export const DEFAULT_EUROPEAN_COUNTRIES: CountryDef[] = [
   { code: 'ua', name: 'Ukraine', aliases: ['Ukrajna', 'Ukrajna', 'Ukraina'] },
   { code: 'by', name: 'Belarus', aliases: ['Belarus', 'Bielorusia', 'Feheroroszag', 'Valgevene'] },
   { code: 'ru', name: 'Russia', aliases: ['Oroszország', 'Rusia', 'Oroszorszag', 'Venemaa'] },
-  { code: 'lt', name: 'Lithuania', aliases: ['Lituania', 'Litvania', 'Leedu'] },
-  { code: 'lv', name: 'Latvia', aliases: ['Lettország', 'Letonia', 'Lettorszag', 'Lati'] },
   { code: 'tr', name: 'Turkey', aliases: ['Törökország', 'Turcia', 'Torokorszag', 'Turgi'] },
   { code: 'cy', name: 'Cyprus', aliases: ['Ciprus', 'Cipru', 'Kupros'] },
   { code: 'mt', name: 'Malta' },
@@ -457,6 +457,7 @@ export const ADMIN_TYPE_WORDS: Record<string, Partial<Record<LocationKind, strin
   ro: { admin1: ['judet', 'judetul', 'jud'] },
   hu: { admin1: ['megye'] },
   et: { admin1: ['maakond'] },
+  lt: { admin1: ['apskritis'] },
 };
 const ENGLISH_TYPE_WORDS: Partial<Record<LocationKind, string[]>> = {
   admin1: ['state', 'county', 'province', 'region'],
@@ -842,21 +843,27 @@ CREATE TABLE IF NOT EXISTS place (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS place_surface (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  place_key VARCHAR(191) NOT NULL, surface VARCHAR(191) NOT NULL, surface_kind VARCHAR(16) NOT NULL,
-  INDEX idx_surface (surface), INDEX idx_place (place_key)
+  place_key VARCHAR(191) NOT NULL, surface VARCHAR(191) COLLATE utf8mb4_bin NOT NULL, surface_kind VARCHAR(16) NOT NULL,
+  INDEX idx_surface (surface), INDEX idx_place (place_key),
+  UNIQUE KEY uq_place_surface (place_key, surface)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS build_run (
   id BIGINT AUTO_INCREMENT PRIMARY KEY, created_at DATETIME NOT NULL,
   sources TEXT, thresholds TEXT, counts TEXT, checksum CHAR(64)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`;
 
-/** Create the schema, replace all rows, and record a build_run. Full rebuild. */
+/** Create the schema, upsert rows by natural key (never deletes), and record a build_run. */
 export async function writeMysql(cfg: MysqlSink, records: LocationRecord[], meta: DatasetMeta): Promise<void> {
   const conn = await connect(cfg);
   try {
     await conn.query(DDL);
-    await conn.query('DELETE FROM place_surface');
-    await conn.query('DELETE FROM place');
+    const [[hasUnique]] = await conn.query(
+      "SELECT COUNT(*) n FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'place_surface' AND index_name = 'uq_place_surface'",
+    );
+    if (!hasUnique.n) {
+      await conn.query('ALTER TABLE place_surface MODIFY surface VARCHAR(191) COLLATE utf8mb4_bin NOT NULL');
+      await conn.query('ALTER TABLE place_surface ADD UNIQUE KEY uq_place_surface (place_key, surface)');
+    }
     const chunk = 1000;
     const placeRows = records.map((r) => [
       r.key,
@@ -878,13 +885,14 @@ export async function writeMysql(cfg: MysqlSink, records: LocationRecord[], meta
     ]);
     for (let i = 0; i < placeRows.length; i += chunk) {
       await conn.query(
-        'INSERT INTO place (`key`,source_id,parent_key,name,kind,depth,country_code,population,is_capital,is_admin_seat,prominence,dominant,stopword,lat,lng,geonames_id) VALUES ?',
+        'INSERT INTO place (`key`,source_id,parent_key,name,kind,depth,country_code,population,is_capital,is_admin_seat,prominence,dominant,stopword,lat,lng,geonames_id) VALUES ? ' +
+          'ON DUPLICATE KEY UPDATE source_id=VALUES(source_id),parent_key=VALUES(parent_key),name=VALUES(name),kind=VALUES(kind),depth=VALUES(depth),country_code=VALUES(country_code),population=VALUES(population),is_capital=VALUES(is_capital),is_admin_seat=VALUES(is_admin_seat),prominence=VALUES(prominence),dominant=VALUES(dominant),stopword=VALUES(stopword),lat=VALUES(lat),lng=VALUES(lng),geonames_id=VALUES(geonames_id)',
         [placeRows.slice(i, i + chunk)],
       );
     }
     const surfRows = records.flatMap((r) => r.surfaces.map((s) => [r.key, s.text, s.kind]));
     for (let i = 0; i < surfRows.length; i += chunk) {
-      await conn.query('INSERT INTO place_surface (place_key,surface,surface_kind) VALUES ?', [
+      await conn.query('INSERT INTO place_surface (place_key,surface,surface_kind) VALUES ? ON DUPLICATE KEY UPDATE surface_kind=VALUES(surface_kind)', [
         surfRows.slice(i, i + chunk),
       ]);
     }
@@ -938,7 +946,7 @@ async function main(): Promise<void> {
 
   if (cmd === 'build') {
     const dir = values['geonames-dir'];
-    if (!dir) throw new Error('build requires --geonames-dir <dir with RO.txt/NG.txt/HU.txt/EE.txt>');
+    if (!dir) throw new Error('build requires --geonames-dir <dir with the DEFAULT_GEONAMES country dumps>');
     const thresholds = { minPopulation: Number(values['min-pop']), dominanceRatio: Number(values['dominance-ratio']) };
     console.log(`Importing GeoNames from ${dir} → enrich (Jobs profile) → MySQL ${values.database} …`);
     const raw = [...(await readGeonames(dir)), ...europeanCountryRows()];

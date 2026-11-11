@@ -3,7 +3,7 @@ import type { LocationRecord } from './location-store.js';
 import type { GazetteerPlace } from './place.js';
 import { GazetteerResolver } from './resolver.js';
 /** Build the GZB buffer from the curated dataset records. Pure. */
-export declare function pack(records: LocationRecord[]): Buffer;
+export declare function pack(records: LocationRecord[], edges?: [string, string][]): Buffer;
 export declare class GazetteerBin implements GazetteerReader {
     private readonly depth;
     private readonly country;
@@ -19,6 +19,8 @@ export declare class GazetteerBin implements GazetteerReader {
     private readonly postOff;
     private readonly postings;
     private readonly surfBlob;
+    private readonly adjOff;
+    private readonly adjacency;
     private readonly countryDict;
     private keyToIdx?;
     private fuzzyIdx?;
@@ -33,6 +35,7 @@ export declare class GazetteerBin implements GazetteerReader {
      *  Compares UTF-8 bytes directly — no string decode/allocation on the hot path. */
     exact(normName: string): number[];
     parentsOf(i: number): number[];
+    neighbours(i: number, hops?: number): number[];
     isLeaf(i: number): boolean;
     isMajor(i: number): boolean;
     dominant(i: number): boolean;

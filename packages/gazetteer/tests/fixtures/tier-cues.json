@@ -1,0 +1,805 @@
+{
+  "ro": {
+    "cued": [
+      {
+        "text": "jud. Iasi",
+        "key": "location:depth1:iasi"
+      },
+      {
+        "text": "judetul Cluj",
+        "key": "location:depth1:cluj"
+      },
+      {
+        "text": "Cluj county",
+        "key": "location:depth1:cluj"
+      },
+      {
+        "text": "jud Brasov",
+        "key": "location:depth1:brasov"
+      },
+      {
+        "text": "judetul Timis",
+        "key": "location:depth1:timis"
+      },
+      {
+        "text": "jud. Constanta",
+        "key": "location:depth1:constanta"
+      },
+      {
+        "text": "Galati county",
+        "key": "location:depth1:galati"
+      },
+      {
+        "text": "jud. Dolj",
+        "key": "location:depth1:dolj"
+      },
+      {
+        "text": "judetul Arad",
+        "key": "location:depth1:arad"
+      },
+      {
+        "text": "jud Bacau",
+        "key": "location:depth1:bacau"
+      },
+      {
+        "text": "Judetul Bucuresti",
+        "key": "location:depth1:bucuresti"
+      },
+      {
+        "text": "județul Iasi",
+        "key": "location:depth1:iasi"
+      },
+      {
+        "text": "Județul Iași",
+        "key": "location:depth1:iasi"
+      },
+      {
+        "text": "JUDEȚUL IAȘI",
+        "key": "location:depth1:iasi"
+      },
+      {
+        "text": "județului Iasi",
+        "key": "location:depth1:iasi"
+      },
+      {
+        "text": "judetului Iasi",
+        "key": "location:depth1:iasi"
+      },
+      {
+        "text": "jud.Iasi",
+        "key": "location:depth1:iasi"
+      },
+      {
+        "text": "Iasi jud.",
+        "key": "location:depth1:iasi"
+      },
+      {
+        "text": "Iasi (jud.)",
+        "key": "location:depth1:iasi"
+      },
+      {
+        "text": "jud.: Iasi",
+        "key": "location:depth1:iasi"
+      },
+      {
+        "text": "judeţul Iasi",
+        "key": "location:depth1:iasi"
+      },
+      {
+        "text": "comuna Ciucea",
+        "key": "location:depth2:ciucea_cluj"
+      },
+      {
+        "text": "comunei Ciucea",
+        "key": "location:depth2:ciucea_cluj"
+      },
+      {
+        "text": "comuna Baia de Fier",
+        "key": "location:depth2:baia_de_fier_gorj"
+      },
+      {
+        "text": "orasul Bals",
+        "key": "location:depth2:bals_olt"
+      },
+      {
+        "text": "orașului Balș",
+        "key": "location:depth2:bals_olt"
+      },
+      {
+        "text": "oraș Sebeș",
+        "key": "location:depth2:sebes_alba"
+      },
+      {
+        "text": "municipiul Alba Iulia",
+        "key": "location:depth2:alba_iulia_alba"
+      },
+      {
+        "text": "municipiului Alba Iulia",
+        "key": "location:depth2:alba_iulia_alba"
+      },
+      {
+        "text": "Municipiul Cluj-Napoca",
+        "key": "location:depth2:cluj_napoca_cluj"
+      },
+      {
+        "text": "comuna Apahida",
+        "key": "location:depth2:apahida_cluj"
+      },
+      {
+        "text": "comunei Baciu",
+        "key": "location:depth2:baciu_cluj"
+      },
+      {
+        "text": "oras Ghimbav",
+        "key": "location:depth2:ghimbav_brasov"
+      },
+      {
+        "text": "orasul Predeal",
+        "key": "location:depth2:predeal_brasov"
+      },
+      {
+        "text": "orasului Rasnov",
+        "key": "location:depth2:rasnov_brasov"
+      },
+      {
+        "text": "municipiul Agigea",
+        "key": "location:depth2:agigea_constanta"
+      },
+      {
+        "text": "Pecica comuna",
+        "key": "location:depth2:pecica_arad"
+      },
+      {
+        "text": "Vinga comunei",
+        "key": "location:depth2:vinga_arad"
+      }
+    ],
+    "bare": [
+      {
+        "text": "Iasi",
+        "key": "location:depth2:iasi_iasi"
+      },
+      {
+        "text": "Brasov",
+        "key": "location:depth2:brasov_brasov"
+      },
+      {
+        "text": "Ciucea",
+        "key": "location:depth2:ciucea_cluj"
+      },
+      {
+        "text": "Baia de Fier",
+        "key": "location:depth2:baia_de_fier_gorj"
+      }
+    ],
+    "ignored": [
+      {
+        "text": "jud. in Iasi",
+        "key": "location:depth2:iasi_iasi"
+      },
+      {
+        "text": "judetul si Brasov",
+        "key": "location:depth2:brasov_brasov"
+      },
+      {
+        "text": "judetul Ciucea",
+        "key": "location:depth2:ciucea_cluj"
+      },
+      {
+        "text": "comuna in Ciucea",
+        "key": "location:depth2:ciucea_cluj"
+      }
+    ],
+    "subject": {
+      "name": "Iasi",
+      "key": "location:depth1:iasi",
+      "extraCues": [
+        "județ",
+        "județul",
+        "județului",
+        "judeţul",
+        "Județul"
+      ]
+    },
+    "depth2Subject": {
+      "name": "Ciucea",
+      "key": "location:depth2:ciucea_cluj",
+      "extraCues": []
+    }
+  },
+  "hu": {
+    "cued": [
+      {
+        "text": "Pest megye",
+        "key": "location:depth1:pest_megye"
+      },
+      {
+        "text": "Baranya megyei",
+        "key": "location:depth1:baranya_county"
+      },
+      {
+        "text": "Gyor-Moson-Sopron megye",
+        "key": "location:depth1:gyor_moson_sopron_megye"
+      },
+      {
+        "text": "Zala megye",
+        "key": "location:depth1:zala_megye"
+      },
+      {
+        "text": "Vas megye",
+        "key": "location:depth1:vas_megye"
+      },
+      {
+        "text": "Fejer megye",
+        "key": "location:depth1:fejer_megye"
+      },
+      {
+        "text": "Heves megye",
+        "key": "location:depth1:heves_megye"
+      },
+      {
+        "text": "Nograd megye",
+        "key": "location:depth1:nograd_megye"
+      },
+      {
+        "text": "Tolna megye",
+        "key": "location:depth1:tolna_megye"
+      },
+      {
+        "text": "Somogy megye",
+        "key": "location:depth1:somogy_megye"
+      },
+      {
+        "text": "Baranya county",
+        "key": "location:depth1:baranya_county"
+      },
+      {
+        "text": "Pest megyében",
+        "key": "location:depth1:pest_megye"
+      },
+      {
+        "text": "Heves megyébe",
+        "key": "location:depth1:heves_megye"
+      },
+      {
+        "text": "Zala megyének",
+        "key": "location:depth1:zala_megye"
+      },
+      {
+        "text": "Barcs város",
+        "key": "location:depth2:barcs_somogy_megye"
+      },
+      {
+        "text": "Barcs városban",
+        "key": "location:depth2:barcs_somogy_megye"
+      },
+      {
+        "text": "Bakonycsernye község",
+        "key": "location:depth2:bakonycsernye_fejer_megye"
+      },
+      {
+        "text": "Balatonfüred város",
+        "key": "location:depth2:balatonfured_veszprem_megye"
+      },
+      {
+        "text": "Balassagyarmat város",
+        "key": "location:depth2:balassagyarmat_nograd_megye"
+      },
+      {
+        "text": "település Barcs",
+        "key": "location:depth2:barcs_somogy_megye"
+      },
+      {
+        "text": "Barcs kozseg",
+        "key": "location:depth2:barcs_somogy_megye"
+      },
+      {
+        "text": "Budaörs város",
+        "key": "location:depth2:budaors_pest_megye"
+      },
+      {
+        "text": "Törökbálint város",
+        "key": "location:depth2:torokbalint_pest_megye"
+      },
+      {
+        "text": "Dunakeszi városa",
+        "key": "location:depth2:dunakeszi_pest_megye"
+      },
+      {
+        "text": "Algyő község",
+        "key": "location:depth2:algyo_csongrad_megye"
+      },
+      {
+        "text": "Szatymaz kozsegben",
+        "key": "location:depth2:szatymaz_csongrad_megye"
+      },
+      {
+        "text": "Kemecse város",
+        "key": "location:depth2:kemecse_szabolcs_szatmar_bereg"
+      },
+      {
+        "text": "Hajdúsámson község",
+        "key": "location:depth2:hajdusamson_hajdu_bihar"
+      },
+      {
+        "text": "Helvécia község",
+        "key": "location:depth2:helvecia_bacs_kiskun_county"
+      }
+    ],
+    "bare": [
+      {
+        "text": "Szolnok",
+        "key": "location:depth2:szolnok_jasz_nagykun_szolnok"
+      }
+    ],
+    "ignored": [
+      {
+        "text": "megye Szolnok",
+        "key": "location:depth2:szolnok_jasz_nagykun_szolnok"
+      },
+      {
+        "text": "megye Barcs",
+        "key": "location:depth2:barcs_somogy_megye"
+      },
+      {
+        "text": "város in Barcs",
+        "key": "location:depth2:barcs_somogy_megye"
+      }
+    ],
+    "subject": {
+      "name": "Pest",
+      "key": "location:depth1:pest_megye",
+      "extraCues": [
+        "Megye",
+        "MEGYEI"
+      ]
+    },
+    "depth2Subject": {
+      "name": "Barcs",
+      "key": "location:depth2:barcs_somogy_megye",
+      "extraCues": []
+    }
+  },
+  "et": {
+    "cued": [
+      {
+        "text": "Harju maakond",
+        "key": "location:depth1:harjumaa"
+      },
+      {
+        "text": "Tartu maakond",
+        "key": "location:depth1:tartumaa"
+      },
+      {
+        "text": "Parnu maakond",
+        "key": "location:depth1:parnumaa"
+      },
+      {
+        "text": "Viljandi maakond",
+        "key": "location:depth1:viljandimaa"
+      },
+      {
+        "text": "Valga maakond",
+        "key": "location:depth1:valgamaa"
+      },
+      {
+        "text": "Jarva maakond",
+        "key": "location:depth1:jarvamaa"
+      },
+      {
+        "text": "Saare maakond",
+        "key": "location:depth1:saaremaa"
+      },
+      {
+        "text": "Hiiu maakond",
+        "key": "location:depth1:hiiumaa"
+      },
+      {
+        "text": "Rapla maakond",
+        "key": "location:depth1:raplamaa"
+      },
+      {
+        "text": "Polva maakond",
+        "key": "location:depth1:polvamaa"
+      },
+      {
+        "text": "Voru maakond",
+        "key": "location:depth1:vorumaa"
+      },
+      {
+        "text": "Harju maakonnas",
+        "key": "location:depth1:harjumaa"
+      },
+      {
+        "text": "Saare maakonda",
+        "key": "location:depth1:saaremaa"
+      },
+      {
+        "text": "Saare maakonnast",
+        "key": "location:depth1:saaremaa"
+      },
+      {
+        "text": "Saare maakonnale",
+        "key": "location:depth1:saaremaa"
+      },
+      {
+        "text": "Saue linn",
+        "key": "location:depth2:saue_harjumaa"
+      },
+      {
+        "text": "linn Saue",
+        "key": "location:depth2:saue_harjumaa"
+      },
+      {
+        "text": "Saue linna",
+        "key": "location:depth2:saue_harjumaa"
+      },
+      {
+        "text": "Kose vald",
+        "key": "location:depth2:kose_harjumaa"
+      },
+      {
+        "text": "Kose valla",
+        "key": "location:depth2:kose_harjumaa"
+      },
+      {
+        "text": "Paide linn",
+        "key": "location:depth2:paide_jarvamaa"
+      },
+      {
+        "text": "Türi linn",
+        "key": "location:depth2:turi_jarvamaa"
+      },
+      {
+        "text": "Jõhvi vald",
+        "key": "location:depth2:johvi_ida_virumaa"
+      },
+      {
+        "text": "Kohtla-Järve linn",
+        "key": "location:depth2:kohtla_jarve_ida_virumaa"
+      },
+      {
+        "text": "Elva linn",
+        "key": "location:depth2:elva_tartumaa"
+      },
+      {
+        "text": "Keila linnas",
+        "key": "location:depth2:keila_harjumaa"
+      }
+    ],
+    "bare": [
+      {
+        "text": "Tartu",
+        "key": "location:depth2:tartu_tartumaa"
+      }
+    ],
+    "ignored": [
+      {
+        "text": "maakond ja Tartu",
+        "key": "location:depth2:tartu_tartumaa"
+      }
+    ],
+    "subject": {
+      "name": "Harju",
+      "key": "location:depth1:harjumaa",
+      "extraCues": [
+        "Maakond",
+        "MAAKONNA"
+      ]
+    },
+    "depth2Subject": {
+      "name": "Saue",
+      "key": "location:depth2:saue_harjumaa",
+      "extraCues": [
+        "Linn",
+        "VALD"
+      ]
+    }
+  },
+  "ng": {
+    "cued": [
+      {
+        "text": "Lagos State",
+        "key": "location:depth1:lagos_state"
+      },
+      {
+        "text": "Kano State",
+        "key": "location:depth1:kano_state"
+      },
+      {
+        "text": "Rivers State",
+        "key": "location:depth1:rivers_state"
+      },
+      {
+        "text": "Oyo State",
+        "key": "location:depth1:oyo_state"
+      },
+      {
+        "text": "Kaduna State",
+        "key": "location:depth1:kaduna_state"
+      },
+      {
+        "text": "Ogun State",
+        "key": "location:depth1:ogun_state"
+      },
+      {
+        "text": "Enugu State",
+        "key": "location:depth1:enugu_state"
+      },
+      {
+        "text": "Ondo State",
+        "key": "location:depth1:ondo_state"
+      },
+      {
+        "text": "Imo State",
+        "key": "location:depth1:imo_state"
+      },
+      {
+        "text": "Borno State",
+        "key": "location:depth1:borno_state"
+      },
+      {
+        "text": "Abia State",
+        "key": "location:depth1:abia_state"
+      }
+    ],
+    "bare": [
+      {
+        "text": "Lagos",
+        "key": "location:depth2:lagos_lagos_state"
+      }
+    ],
+    "ignored": [
+      {
+        "text": "state of Lagos",
+        "key": "location:depth2:lagos_lagos_state"
+      }
+    ],
+    "subject": {
+      "name": "Lagos",
+      "key": "location:depth1:lagos_state",
+      "extraCues": [
+        "STATE",
+        "state"
+      ]
+    }
+  },
+  "lv": {
+    "cued": [
+      {
+        "text": "Riga county",
+        "key": "location:depth1:riga"
+      },
+      {
+        "text": "Jelgava county",
+        "key": "location:depth1:jelgava"
+      },
+      {
+        "text": "Valmiera county",
+        "key": "location:depth1:valmiera"
+      },
+      {
+        "text": "Rezekne county",
+        "key": "location:depth1:rezekne"
+      },
+      {
+        "text": "Jurmala county",
+        "key": "location:depth1:jurmala"
+      },
+      {
+        "text": "Liepaja county",
+        "key": "location:depth1:liepaja"
+      },
+      {
+        "text": "Ventspils county",
+        "key": "location:depth1:ventspils"
+      },
+      {
+        "text": "Daugavpils county",
+        "key": "location:depth1:daugavpils"
+      },
+      {
+        "text": "Cesis county",
+        "key": "location:depth1:cesu_novads"
+      },
+      {
+        "text": "Ogre county",
+        "key": "location:depth1:ogres_novads"
+      },
+      {
+        "text": "Cēsis pilsēta",
+        "key": "location:depth2:cesis_cesu_novads"
+      },
+      {
+        "text": "pilsēta Cēsis",
+        "key": "location:depth2:cesis_cesu_novads"
+      },
+      {
+        "text": "Cēsis pilsētas",
+        "key": "location:depth2:cesis_cesu_novads"
+      },
+      {
+        "text": "Līvāni pilsēta",
+        "key": "location:depth2:livani_livanu_novads"
+      },
+      {
+        "text": "Salaspils pilsēta",
+        "key": "location:depth2:salaspils_salaspils_novads"
+      },
+      {
+        "text": "Ogre pilsēta",
+        "key": "location:depth2:ogre_ogres_novads"
+      },
+      {
+        "text": "Kuldīga pilsēta",
+        "key": "location:depth2:kuldiga_kuldigas_novads"
+      },
+      {
+        "text": "Balvi pilsēta",
+        "key": "location:depth2:balvi_balvu_novads"
+      },
+      {
+        "text": "Aizpute pilsēta",
+        "key": "location:depth2:aizpute_dienvidkurzemes_novads"
+      },
+      {
+        "text": "Olaine pilsēta",
+        "key": "location:depth2:olaine_olaines_novads"
+      },
+      {
+        "text": "Ādaži ciema",
+        "key": "location:depth2:adazi_adazu_novads"
+      }
+    ],
+    "bare": [
+      {
+        "text": "Liepaja",
+        "key": "location:depth2:liepaja_liepaja"
+      }
+    ],
+    "ignored": [
+      {
+        "text": "Jelgava novads",
+        "key": "location:depth2:jelgava_jelgava"
+      },
+      {
+        "text": "Saldus county",
+        "key": "location:depth2:saldus_saldus_novads"
+      }
+    ],
+    "subject": {
+      "name": "Riga",
+      "key": "location:depth1:riga",
+      "extraCues": [
+        "County"
+      ]
+    },
+    "depth2Subject": {
+      "name": "Cēsis",
+      "key": "location:depth2:cesis_cesu_novads",
+      "extraCues": [
+        "Pilsēta"
+      ]
+    }
+  },
+  "lt": {
+    "cued": [
+      {
+        "text": "Vilnius apskritis",
+        "key": "location:depth1:vilnius_county"
+      },
+      {
+        "text": "Alytus county",
+        "key": "location:depth1:alytus_county"
+      },
+      {
+        "text": "Vilnius County",
+        "key": "location:depth1:vilnius_county"
+      },
+      {
+        "text": "Klaipeda county",
+        "key": "location:depth1:klaipeda_county"
+      },
+      {
+        "text": "Siauliai apskritis",
+        "key": "location:depth1:siauliai_county"
+      },
+      {
+        "text": "Panevezys apskritis",
+        "key": "location:depth1:panevezys"
+      },
+      {
+        "text": "Utena county",
+        "key": "location:depth1:utena_county"
+      },
+      {
+        "text": "Telsiai county",
+        "key": "location:depth1:telsiai_county"
+      },
+      {
+        "text": "Taurage apskritis",
+        "key": "location:depth1:taurage_county"
+      },
+      {
+        "text": "Marijampole county",
+        "key": "location:depth1:marijampole_county"
+      },
+      {
+        "text": "Kaunas county",
+        "key": "location:depth1:kaunas_county"
+      },
+      {
+        "text": "Utena miestas",
+        "key": "location:depth2:utena_utena_county"
+      },
+      {
+        "text": "miestas Utena",
+        "key": "location:depth2:utena_utena_county"
+      },
+      {
+        "text": "Utena miesto",
+        "key": "location:depth2:utena_utena_county"
+      },
+      {
+        "text": "Jonava miestas",
+        "key": "location:depth2:jonava_kaunas_county"
+      },
+      {
+        "text": "Kėdainiai miestas",
+        "key": "location:depth2:kedainiai_kaunas_county"
+      },
+      {
+        "text": "Marijampolė miestas",
+        "key": "location:depth2:marijampole_marijampole_county"
+      },
+      {
+        "text": "Druskininkai savivaldybė",
+        "key": "location:depth2:druskininkai_alytus_county"
+      },
+      {
+        "text": "Tauragė miestas",
+        "key": "location:depth2:taurage_taurage_county"
+      },
+      {
+        "text": "Visaginas savivaldybės",
+        "key": "location:depth2:visaginas_utena_county"
+      },
+      {
+        "text": "Garliava miestelis",
+        "key": "location:depth2:garliava_kaunas_county"
+      },
+      {
+        "text": "Pabradė miestelio",
+        "key": "location:depth2:pabrade_vilnius_county"
+      }
+    ],
+    "bare": [
+      {
+        "text": "Vilnius",
+        "key": "location:depth2:vilnius_vilnius_county"
+      }
+    ],
+    "ignored": [
+      {
+        "text": "apskritis ir Vilnius",
+        "key": "location:depth2:vilnius_vilnius_county"
+      }
+    ],
+    "subject": {
+      "name": "Vilnius",
+      "key": "location:depth1:vilnius_county",
+      "extraCues": [
+        "Apskritis",
+        "apskrities",
+        "APSKRITIS"
+      ]
+    },
+    "depth2Subject": {
+      "name": "Utena",
+      "key": "location:depth2:utena_utena_county",
+      "extraCues": [
+        "Miestas"
+      ]
+    }
+  }
+}

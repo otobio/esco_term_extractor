@@ -119,6 +119,10 @@ export interface ExtractedTerm {
   evidence: MatchEvidence[];
   /** Location only: admin ancestors of a directly matched place, nearest first. */
   ancestors?: string[];
+  /** Location only, when neighbours were requested: how the place relates to the input. */
+  relation?: 'direct' | 'ancestor' | 'neighbour';
+  /** Location neighbours only: key of the matched (or lifted parent) place this one borders. */
+  neighbourOf?: string;
 }
 
 /** Structured or free-text input to extract from. */

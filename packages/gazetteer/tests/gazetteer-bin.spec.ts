@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GazetteerBin, pack } from '../src/gazetteer-bin.ts';
 import type { LocationRecord, Surface } from '../src/location-store.ts';
 import { GAZETTEER_CONFIG, type GazetteerConfig, GazetteerResolver } from '../src/resolver.ts';
-import type { Clause } from '../src/types.ts';
+import type { Clause, SupportedLanguage } from '../src/types.ts';
 
 const surf = (...t: string[]): Surface[] => t.map((text) => ({ text, kind: 'native' as const }));
 const rec = (p: Partial<LocationRecord> & { key: string; name: string }): LocationRecord => ({
@@ -195,5 +195,189 @@ describe('structured cross-country resolution (the abroad-signal mechanism)', ()
   it('resolves nothing (either way) for a value the gazetteer has never heard of', () => {
     expect(resolver().resolve([], 'Nowhereville', 'ro')).toEqual([]);
     expect(resolver().resolve([], 'Nowhereville', undefined)).toEqual([]);
+  });
+});
+
+describe('GazetteerBin neighbours', () => {
+  const unit = (name: string) =>
+    rec({ key: `u:${name}`, name, kind: 'admin1', depth: 1, surfaces: surf(name.toLowerCase()) });
+  const records = ['A', 'B', 'C', 'D', 'E'].map(unit);
+  const bin = GazetteerBin.fromBuffer(
+    pack(records, [
+      ['u:A', 'u:B'],
+      ['u:B', 'u:C'],
+      ['u:C', 'u:D'],
+      ['u:A', 'u:missing'],
+    ]),
+  );
+  const keysOf = (indices: number[]) => indices.map((i) => bin.place(i).canonicalKey);
+  const idx = (name: string) => bin.indexOfKey(`u:${name}`)!;
+
+  it('returns direct border neighbours, symmetric', () => {
+    expect(keysOf(bin.neighbours(idx('B')))).toEqual(['u:A', 'u:C']);
+    expect(keysOf(bin.neighbours(idx('A')))).toEqual(['u:B']);
+  });
+
+  it('expands by BFS hops without revisiting or returning the origin', () => {
+    expect(keysOf(bin.neighbours(idx('A'), 2))).toEqual(['u:B', 'u:C']);
+    expect(keysOf(bin.neighbours(idx('A'), 9))).toEqual(['u:B', 'u:C', 'u:D']);
+  });
+
+  it('has no neighbours for a place without edges', () => {
+    expect(bin.neighbours(idx('E'), 3)).toEqual([]);
+  });
+});
+
+describe('resolver neighbour expansion', () => {
+  const unit = (name: string, parentKey: string) =>
+    rec({ key: `u:${name}`, name, kind: 'admin1', depth: 1, parentKey, surfaces: surf(name.toLowerCase()) });
+  const town = rec({ key: 't:x', name: 'Xtown', parentKey: 'u:A', surfaces: surf('xtown') });
+  const root = rec({ key: 'c:root', name: 'Rootland', kind: 'country', depth: 0, surfaces: surf('rootland') });
+  const world = [root, unit('A', 'c:root'), unit('B', 'c:root'), unit('C', 'c:root'), town];
+  const edges: [string, string][] = [
+    ['u:A', 'u:B'],
+    ['u:B', 'u:C'],
+    ['u:A', 't:x'],
+  ];
+  const gz = GazetteerBin.fromBuffer(pack(world, edges));
+  const run = (hops: number, text: string) =>
+    new GazetteerResolver(gz, { ...GAZETTEER_CONFIG, stopNames: new Set(), subdivisions: [], neighbourHops: hops }).resolve(
+      [clause(text)],
+      undefined,
+      'ro',
+    );
+
+  it('is off by default', () => {
+    expect(run(0, 'a').map((t) => t.canonicalKey)).not.toContain('u:B');
+  });
+
+  it('adds same-depth neighbours as lower-scored inferred evidence', () => {
+    const terms = run(1, 'a');
+    const b = terms.find((t) => t.canonicalKey === 'u:B')!;
+    expect(b.score).toBe(GAZETTEER_CONFIG.scores.neighbour);
+    expect(b.ancestors).toBeUndefined();
+    expect(terms.map((t) => t.canonicalKey)).not.toContain('u:C');
+    expect(terms.map((t) => t.canonicalKey)).not.toContain('t:x');
+  });
+
+  it('reaches further with more hops', () => {
+    expect(run(2, 'a').map((t) => t.canonicalKey)).toContain('u:C');
+  });
+});
+
+describe('resolver tier cues', () => {
+  const root = rec({ key: 'c:root', name: 'Rootland', kind: 'country', depth: 0, surfaces: surf('rootland') });
+  const unit = rec({ key: 'u:foo', name: 'Foo', kind: 'admin1', depth: 1, parentKey: 'c:root', surfaces: surf('foo') });
+  const town = rec({ key: 't:foo', name: 'Foo', population: 300000, dominant: true, prominence: 300000, parentKey: 'u:foo', surfaces: surf('foo') });
+  const village = rec({ key: 't:bar', name: 'Bar', population: 300000, dominant: true, prominence: 300000, parentKey: 'u:foo', surfaces: surf('bar') });
+  const gz = GazetteerBin.fromBuffer(pack([root, unit, town, village]));
+  const cueMap = (lang: SupportedLanguage) => new Map<SupportedLanguage, ReadonlyMap<string, number>>([[lang, new Map([['zone', 1]])]]);
+  const cues = cueMap('ro');
+  const run = (text: string, tierCues = cues) =>
+    new GazetteerResolver(gz, { ...GAZETTEER_CONFIG, stopNames: new Set(), subdivisions: [], tierCues }).resolve(
+      [clause(text)],
+      undefined,
+      'ro',
+    );
+  const directKeys = (text: string, tierCues = cues) =>
+    run(text, tierCues)
+      .filter((t) => t.ancestors !== undefined)
+      .map((t) => t.canonicalKey);
+
+  it('prefers the cued tier when the cue precedes or follows the name', () => {
+    expect(directKeys('zone foo')).toEqual(['u:foo']);
+    expect(directKeys('foo zone')).toEqual(['u:foo']);
+  });
+
+  it('is inert without a cue map entry', () => {
+    expect(directKeys('zone foo', new Map())).toEqual(['t:foo']);
+  });
+
+  it('does not apply when no candidate exists at the cued depth', () => {
+    expect(directKeys('zone bar')).toEqual(['t:bar']);
+  });
+
+  it('does not apply when the cue is not adjacent', () => {
+    expect(directKeys('zone and foo')).toEqual(['t:foo']);
+  });
+
+  it('is bound to its own country', () => {
+    expect(directKeys('zone foo', cueMap('hu'))).toEqual(['t:foo']);
+  });
+});
+
+describe('resolver per-call neighbour options', () => {
+  const unit = (name: string, parentKey: string) =>
+    rec({ key: `u:${name}`, name, kind: 'admin1', depth: 1, parentKey, surfaces: surf(name.toLowerCase()) });
+  const root = rec({ key: 'c:root', name: 'Rootland', kind: 'country', depth: 0, surfaces: surf('rootland') });
+  const town = rec({
+    key: 't:x',
+    name: 'Xtown',
+    parentKey: 'u:A',
+    population: 300000,
+    dominant: true,
+    prominence: 300000,
+    surfaces: surf('xtown'),
+  });
+  const world = [root, unit('A', 'c:root'), unit('B', 'c:root'), unit('C', 'c:root'), town];
+  const edges: [string, string][] = [
+    ['u:A', 'u:B'],
+    ['u:B', 'u:C'],
+  ];
+  const gz = GazetteerBin.fromBuffer(pack(world, edges));
+  const resolver = new GazetteerResolver(gz, { ...GAZETTEER_CONFIG, stopNames: new Set(), subdivisions: [] });
+  const run = (text: string, neighbours?: Parameters<GazetteerResolver['resolve']>[3]) =>
+    resolver.resolve([clause(text)], undefined, 'ro', neighbours);
+
+  it('per-call hops need no resolver config and tag relations', () => {
+    const terms = run('a', { neighbours: { hops: 1 } });
+    const b = terms.find((t) => t.canonicalKey === 'u:B')!;
+    expect(b.relation).toBe('neighbour');
+    expect(b.neighbourOf).toBe('u:A');
+    expect(terms.find((t) => t.canonicalKey === 'u:A')!.relation).toBe('direct');
+    expect(terms.find((t) => t.canonicalKey === 'c:root')!.relation).toBe('ancestor');
+  });
+
+  it('leaves output untagged when not requested', () => {
+    expect(run('a').some((t) => t.relation !== undefined)).toBe(false);
+  });
+
+  it('gives a settlement nothing unless lifting is requested', () => {
+    expect(run('xtown', { neighbours: { hops: 1 } }).some((t) => t.relation === 'neighbour')).toBe(false);
+  });
+
+  it('lifts a settlement to its parent unit neighbours', () => {
+    const terms = run('xtown', { neighbours: { hops: 1, liftFromSettlement: true } });
+    const b = terms.find((t) => t.canonicalKey === 'u:B')!;
+    expect(b.neighbourOf).toBe('u:A');
+    expect(b.evidence[0].clause).toContain('via Xtown');
+    expect(terms.some((t) => t.canonicalKey === 'u:A' && t.relation === 'neighbour')).toBe(false);
+  });
+
+  it('strong anchors skip a plain text mention but keep a structured one', () => {
+    const strong = { neighbours: { hops: 1, anchors: 'strong' as const } };
+    expect(run('a', strong).some((t) => t.relation === 'neighbour')).toBe(false);
+    const structured = resolver.resolve([], 'a', 'ro', strong);
+    expect(structured.some((t) => t.relation === 'neighbour')).toBe(true);
+  });
+
+  it('orders neighbours deterministically by key', () => {
+    const keys = run('b', { neighbours: { hops: 1 } }).filter((t) => t.relation === 'neighbour').map((t) => t.canonicalKey);
+    expect(keys).toEqual([...keys].sort());
+  });
+});
+
+describe('resolver neighbour option validation', () => {
+  const gz = GazetteerBin.fromBuffer(pack([rec({ key: 'c:root', name: 'Rootland', kind: 'country', depth: 0, surfaces: surf('rootland') })]));
+  const resolver = new GazetteerResolver(gz, { ...GAZETTEER_CONFIG, stopNames: new Set(), subdivisions: [] });
+
+  it.each([-1, 1.5, Number.NaN, undefined])('rejects hops %s', (hops) => {
+    expect(() => resolver.resolve([clause('rootland')], undefined, 'ro', { neighbours: { hops: hops as number } })).toThrow(
+      RangeError,
+    );
+  });
+
+  it('accepts 0 as off', () => {
+    expect(() => resolver.resolve([clause('rootland')], undefined, 'ro', { neighbours: { hops: 0 } })).not.toThrow();
   });
 });

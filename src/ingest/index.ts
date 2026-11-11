@@ -15,8 +15,8 @@
  * intentionally not wired here.
  */
 import { fileURLToPath } from 'node:url';
-import type { GazetteerResolver } from '@term-extractor/gazetteer';
-import { gazetteerCountryBucket, openGazetteer } from '@term-extractor/gazetteer';
+import type { GazetteerResolver, NeighbourOptions } from '@term-extractor/gazetteer';
+import { gazetteerCountryBucket, openGazetteer, splitLocationClauses } from '@term-extractor/gazetteer';
 import { americanToBritishOrthography, isLikelyEnglishVerb, toEnglishVerbRootForm } from '@term-extractor/utils/lang';
 import { timed } from '@term-extractor/utils/perf';
 import { getOccupationFamilyContext, giveObjectRelated, giveVerbSynonym } from 'occupation-search-engine';
@@ -34,7 +34,6 @@ import { buildFilters, strategyForBucket } from '../matchers/resolve.js';
 import type { OpenSearchClient, TermMatchStrategy } from '../matchers/types.js';
 import { resolveDescription, resolveTitle } from '../profiles/index.js';
 import { extractSalary } from '../salary/salary.js';
-import { splitClauses } from '../tokenizer.js';
 import {
   ALL_BUCKETS,
   type BucketName,
@@ -73,6 +72,10 @@ export interface CanonicalMatch {
   /** Location only: admin ancestors of a directly matched place, nearest first.
    *  Absent on ancestor entries emitted by hierarchy expansion. */
   ancestors?: string[];
+  /** Location only, present when neighbours were requested: how the place relates to the input. */
+  relation?: 'direct' | 'ancestor' | 'neighbour';
+  /** Location neighbours only: key of the matched (or lifted parent) place this one borders. */
+  neighbourOf?: string;
 }
 
 export interface SalaryRangeMatch {
@@ -106,6 +109,8 @@ export interface DeriveRequest {
   countryCode?: string;
   /** Resolved canonical job_function slug used as title-profile context for occupation disambiguation. */
   jobFunction?: string;
+  /** Location bucket only: also return same-depth border neighbours of matched places. */
+  neighbours?: NeighbourOptions;
 }
 
 export interface RuntimeConfig extends OpenSearchClientOptions {
@@ -138,6 +143,7 @@ export interface DeriveOptions {
   bucket?: SearchBucket;
   profile?: string;
   mode?: string;
+  neighbours?: NeighbourOptions;
 }
 
 export interface BatchOptions {
@@ -145,6 +151,8 @@ export interface BatchOptions {
   locale?: string;
   /** Gazetteer COUNTRY gate (ro/ng/hu/ee), distinct from `locale`; defaults to `locale`. */
   countryCode?: string;
+  /** Location only: neighbours of matched places; a request's own `neighbours` wins. */
+  neighbours?: NeighbourOptions;
 }
 
 export interface AnalyzeJobListingOptions extends BatchOptions {
@@ -464,7 +472,7 @@ function toMatch(term: ResolvedTerm, bucket: SearchBucket, sourceText: string, s
     propositionIndex: 0,
     // Resolved is a confident single winner; ambiguous is a soft co-candidate that
     // should rank but not clear the searchable-confidence gate.
-    confidence: term.status === 'resolved' ? 1 : 0.5,
+    confidence: term.relation === 'neighbour' ? term.score : term.status === 'resolved' ? 1 : 0.5,
     source: 'derived',
     isConditional: false,
     isPreferred: false,
@@ -472,6 +480,8 @@ function toMatch(term: ResolvedTerm, bucket: SearchBucket, sourceText: string, s
     structuralTrust: 1,
     legitimacyScore: 1,
     ...(term.ancestors && { ancestors: term.ancestors }),
+    ...(term.relation && { relation: term.relation }),
+    ...(term.neighbourOf && { neighbourOf: term.neighbourOf }),
   };
 }
 
@@ -514,6 +524,11 @@ function abroadFromLocation(gaz: GazetteerResolver, input: string, country: stri
   ];
 }
 
+function bodyNeighbours(request: NeighbourOptions | undefined, mode: 'structured' | 'unstructured') {
+  if (!request || mode === 'structured') return request;
+  return { ...request, anchors: 'strong' as const };
+}
+
 /**
  * Location is resolved by the GAZETTEER, never the OS index — the gazetteer is the
  * accurate, extensible place authority (it will cover places OS does not). Both the
@@ -522,14 +537,18 @@ function abroadFromLocation(gaz: GazetteerResolver, input: string, country: stri
  */
 async function deriveLocation(
   input: string,
-  opts: { runtime: Runtime; locale?: string; countryCode?: string },
+  opts: { runtime: Runtime; locale?: string; countryCode?: string; neighbours?: NeighbourOptions },
   mode: 'structured' | 'unstructured',
   signal: string,
 ): Promise<CanonicalMatch[]> {
   const gaz = await timed(() => opts.runtime.gazetteer(), 'ingest_derive_location_gazetteer');
   if (!gaz) return [];
   const country = opts.countryCode ?? opts.locale;
-  const terms = mode === 'structured' ? gaz.resolve([], input) : gaz.resolve(splitClauses(input, 'text'), undefined);
+  const resolveOptions = { neighbours: bodyNeighbours(opts.neighbours, mode) };
+  const terms =
+    mode === 'structured'
+      ? gaz.resolve([], input, undefined, resolveOptions)
+      : gaz.resolve(splitLocationClauses(input, 'text'), undefined, undefined, resolveOptions);
   const matches: CanonicalMatch[] = terms.map((t) => {
     const span = t.evidence?.[0]?.clause ?? t.displayName;
     return {
@@ -550,6 +569,8 @@ async function deriveLocation(
       structuralTrust: 1,
       legitimacyScore: 1,
       ...(t.ancestors && { ancestors: t.ancestors }),
+      ...(t.relation && { relation: t.relation }),
+      ...(t.neighbourOf && { neighbourOf: t.neighbourOf }),
     };
   });
   // Cross-country check only applies to an actual structured place field, not free text
@@ -586,6 +607,7 @@ async function deriveProfile(input: string, opts: DeriveOptions): Promise<Canoni
         capabilities, // occupation→essential capability graph edges
         locale: opts.locale,
         countryCode: opts.countryCode, // gazetteer country gate (resolveTitle falls back to locale)
+        ...(opts.neighbours && { neighbours: opts.neighbours }),
         ...(opts.jobFunction && { jobFunction: opts.jobFunction }),
       }),
     'ingest_derive_profile_resolve_title',
@@ -734,7 +756,12 @@ export async function deriveMany(requests: DeriveRequest[], opts: BatchOptions):
       out.push(
         ...(await deriveLocation(
           r.input,
-          { runtime: opts.runtime, locale: r.locale ?? opts.locale, countryCode: r.countryCode ?? opts.countryCode },
+          {
+            runtime: opts.runtime,
+            locale: r.locale ?? opts.locale,
+            countryCode: r.countryCode ?? opts.countryCode,
+            neighbours: r.neighbours ?? opts.neighbours,
+          },
           'structured',
           'structured',
         )),
@@ -756,6 +783,7 @@ export async function deriveMany(requests: DeriveRequest[], opts: BatchOptions):
           locale: r.locale ?? opts.locale,
           countryCode: r.countryCode ?? opts.countryCode,
           ...(r.jobFunction && { jobFunction: r.jobFunction }),
+          ...((r.neighbours ?? opts.neighbours) && { neighbours: r.neighbours ?? opts.neighbours }),
           profile: r.profile,
         })),
       );
@@ -810,6 +838,7 @@ export async function analyzeJobListing(
       locale: opts.locale,
       countryCode: opts.countryCode,
       buckets: requestedBuckets,
+      neighbours: opts.neighbours,
     });
     // No header was ever detected — the whole body fell back to one 'unknown'
     // block, so every bucket resolved against unstructured/ungated clauses.

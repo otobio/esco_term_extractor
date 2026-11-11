@@ -19,7 +19,7 @@
  * job_function, company_size, collar_kind) are intentionally excluded from the
  * description profile by default. Precision is the point.
  */
-import { gazetteerCountryBucket } from '@term-extractor/gazetteer';
+import { gazetteerCountryBucket, splitLocationClauses, } from '@term-extractor/gazetteer';
 import { timed } from '@term-extractor/utils/perf';
 import { extractSkillSpans } from '../derive/skill-spans.js';
 import { finalizeFinite, osFinalize } from '../matchers/finite.js';
@@ -27,7 +27,6 @@ import { numberVariants } from '../matchers/morphology.js';
 import { buildFilters, strategyForBucket } from '../matchers/resolve.js';
 import { classifyClause } from '../noise-guard.js';
 import { normalizeText, words } from '../normalize.js';
-import { splitClauses } from '../tokenizer.js';
 /** Hard cap on input size; longer bodies are truncated before parsing to bound
  * clause-classification and gazetteer/ES resolution cost on pathological input. */
 const DESCRIPTION_MAX_CHARS = 20_000;
@@ -691,13 +690,16 @@ function resolveLocationTerms(text, deps) {
     if (!deps.gazetteer)
         return [];
     const country = gazetteerCountryBucket(deps.countryCode ?? deps.locale);
-    return deps.gazetteer.resolve(splitClauses(text, 'text'), undefined, country).map((term) => ({
+    const neighbours = deps.neighbours && { ...deps.neighbours, anchors: 'strong' };
+    return deps.gazetteer.resolve(splitLocationClauses(text, 'text'), undefined, country, { neighbours }).map((term) => ({
         key: term.canonicalKey,
         name: term.displayName,
         score: term.score,
         lang: term.languageCode,
         status: 'resolved',
         span: term.evidence?.[0]?.clause ?? term.displayName,
+        ...(term.relation && { relation: term.relation }),
+        ...(term.neighbourOf && { neighbourOf: term.neighbourOf }),
     }));
 }
 function sectionKindsOf(clauses) {

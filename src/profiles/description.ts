@@ -20,7 +20,12 @@
  * description profile by default. Precision is the point.
  */
 
-import { type GazetteerResolver, gazetteerCountryBucket } from '@term-extractor/gazetteer';
+import {
+  type GazetteerResolver,
+  gazetteerCountryBucket,
+  type NeighbourOptions,
+  splitLocationClauses,
+} from '@term-extractor/gazetteer';
 import { timed } from '@term-extractor/utils/perf';
 import { extractSkillSpans, type Locale as SkillSpanLocale } from '../derive/skill-spans.js';
 import type { LexicalEntry, LexicalIndex } from '../lexical-index.js';
@@ -30,7 +35,7 @@ import { buildFilters, strategyForBucket } from '../matchers/resolve.js';
 import type { OpenSearchClient } from '../matchers/types.js';
 import { classifyClause } from '../noise-guard.js';
 import { normalizeText, words } from '../normalize.js';
-import { type Clause, splitClauses } from '../tokenizer.js';
+import type { Clause } from '../tokenizer.js';
 import type { BucketName, SupportedLanguage } from '../types.js';
 
 export type DescriptionSectionKind =
@@ -61,6 +66,7 @@ export interface DescriptionDeps {
   locale?: string;
   countryCode?: string;
   buckets?: BucketName[];
+  neighbours?: NeighbourOptions;
 }
 
 export interface DescriptionProfileResult {
@@ -801,13 +807,16 @@ function resolveFiniteDescriptionBucket(
 function resolveLocationTerms(text: string, deps: DescriptionDeps): ResolvedTerm[] {
   if (!deps.gazetteer) return [];
   const country = gazetteerCountryBucket(deps.countryCode ?? deps.locale);
-  return deps.gazetteer.resolve(splitClauses(text, 'text'), undefined, country).map((term) => ({
+  const neighbours = deps.neighbours && { ...deps.neighbours, anchors: 'strong' as const };
+  return deps.gazetteer.resolve(splitLocationClauses(text, 'text'), undefined, country, { neighbours }).map((term) => ({
     key: term.canonicalKey,
     name: term.displayName,
     score: term.score,
     lang: term.languageCode,
     status: 'resolved',
     span: term.evidence?.[0]?.clause ?? term.displayName,
+    ...(term.relation && { relation: term.relation }),
+    ...(term.neighbourOf && { neighbourOf: term.neighbourOf }),
   }));
 }
 

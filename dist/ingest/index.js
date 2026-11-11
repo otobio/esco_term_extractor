@@ -15,7 +15,7 @@
  * intentionally not wired here.
  */
 import { fileURLToPath } from 'node:url';
-import { gazetteerCountryBucket, openGazetteer } from '@term-extractor/gazetteer';
+import { gazetteerCountryBucket, openGazetteer, splitLocationClauses } from '@term-extractor/gazetteer';
 import { americanToBritishOrthography, isLikelyEnglishVerb, toEnglishVerbRootForm } from '@term-extractor/utils/lang';
 import { timed } from '@term-extractor/utils/perf';
 import { getOccupationFamilyContext, giveObjectRelated, giveVerbSynonym } from 'occupation-search-engine';
@@ -32,7 +32,6 @@ import { createOpenSearchClient } from '../matchers/os-client.js';
 import { buildFilters, strategyForBucket } from '../matchers/resolve.js';
 import { resolveDescription, resolveTitle } from '../profiles/index.js';
 import { extractSalary } from '../salary/salary.js';
-import { splitClauses } from '../tokenizer.js';
 import { ALL_BUCKETS, } from '../types.js';
 import { logIngestCall, summarizeIngestOptions } from './logger.js';
 export { defaultTierOf, mergeSignals, } from './merge.js';
@@ -287,7 +286,7 @@ function toMatch(term, bucket, sourceText, signal) {
         propositionIndex: 0,
         // Resolved is a confident single winner; ambiguous is a soft co-candidate that
         // should rank but not clear the searchable-confidence gate.
-        confidence: term.status === 'resolved' ? 1 : 0.5,
+        confidence: term.relation === 'neighbour' ? term.score : term.status === 'resolved' ? 1 : 0.5,
         source: 'derived',
         isConditional: false,
         isPreferred: false,
@@ -295,6 +294,8 @@ function toMatch(term, bucket, sourceText, signal) {
         structuralTrust: 1,
         legitimacyScore: 1,
         ...(term.ancestors && { ancestors: term.ancestors }),
+        ...(term.relation && { relation: term.relation }),
+        ...(term.neighbourOf && { neighbourOf: term.neighbourOf }),
     };
 }
 /**
@@ -338,6 +339,11 @@ function abroadFromLocation(gaz, input, country) {
         },
     ];
 }
+function bodyNeighbours(request, mode) {
+    if (!request || mode === 'structured')
+        return request;
+    return { ...request, anchors: 'strong' };
+}
 /**
  * Location is resolved by the GAZETTEER, never the OS index — the gazetteer is the
  * accurate, extensible place authority (it will cover places OS does not). Both the
@@ -349,7 +355,10 @@ async function deriveLocation(input, opts, mode, signal) {
     if (!gaz)
         return [];
     const country = opts.countryCode ?? opts.locale;
-    const terms = mode === 'structured' ? gaz.resolve([], input) : gaz.resolve(splitClauses(input, 'text'), undefined);
+    const resolveOptions = { neighbours: bodyNeighbours(opts.neighbours, mode) };
+    const terms = mode === 'structured'
+        ? gaz.resolve([], input, undefined, resolveOptions)
+        : gaz.resolve(splitLocationClauses(input, 'text'), undefined, undefined, resolveOptions);
     const matches = terms.map((t) => {
         const span = t.evidence?.[0]?.clause ?? t.displayName;
         return {
@@ -370,6 +379,8 @@ async function deriveLocation(input, opts, mode, signal) {
             structuralTrust: 1,
             legitimacyScore: 1,
             ...(t.ancestors && { ancestors: t.ancestors }),
+            ...(t.relation && { relation: t.relation }),
+            ...(t.neighbourOf && { neighbourOf: t.neighbourOf }),
         };
     });
     // Cross-country check only applies to an actual structured place field, not free text
@@ -401,6 +412,7 @@ async function deriveProfile(input, opts) {
         capabilities, // occupation→essential capability graph edges
         locale: opts.locale,
         countryCode: opts.countryCode, // gazetteer country gate (resolveTitle falls back to locale)
+        ...(opts.neighbours && { neighbours: opts.neighbours }),
         ...(opts.jobFunction && { jobFunction: opts.jobFunction }),
     }), 'ingest_derive_profile_resolve_title');
     const matches = [];
@@ -519,7 +531,12 @@ export async function deriveMany(requests, opts) {
         const results = await resolveStructured(items, opts.runtime, { allowBinaryFiniteBucketsInOs: true });
         out.push(...results.map((r) => toMatch(r.term, r.bucket, r.sourceText, 'structured')));
         for (const r of locationReqs) {
-            out.push(...(await deriveLocation(r.input, { runtime: opts.runtime, locale: r.locale ?? opts.locale, countryCode: r.countryCode ?? opts.countryCode }, 'structured', 'structured')));
+            out.push(...(await deriveLocation(r.input, {
+                runtime: opts.runtime,
+                locale: r.locale ?? opts.locale,
+                countryCode: r.countryCode ?? opts.countryCode,
+                neighbours: r.neighbours ?? opts.neighbours,
+            }, 'structured', 'structured')));
         }
         for (const r of occupationReqs) {
             out.push(...(await deriveOccupation(r.input, {
@@ -534,6 +551,7 @@ export async function deriveMany(requests, opts) {
                 locale: r.locale ?? opts.locale,
                 countryCode: r.countryCode ?? opts.countryCode,
                 ...(r.jobFunction && { jobFunction: r.jobFunction }),
+                ...((r.neighbours ?? opts.neighbours) && { neighbours: r.neighbours ?? opts.neighbours }),
                 profile: r.profile,
             })));
         }
@@ -578,6 +596,7 @@ export async function analyzeJobListing(text, opts) {
             locale: opts.locale,
             countryCode: opts.countryCode,
             buckets: requestedBuckets,
+            neighbours: opts.neighbours,
         });
         // No header was ever detected — the whole body fell back to one 'unknown'
         // block, so every bucket resolved against unstructured/ungated clauses.
