@@ -274,11 +274,9 @@ dedicated resolver (`src/gazetteer/`):
   also appear; multi-word names, major cities, and the structured field pass.
 - **Hierarchy expansion** — a matched city also yields its county + region.
 - **Disambiguation** — shared names resolve by in-text county context, county-seat
-  (name == county, e.g. Iași, Tartu — any language), and a `MAJOR_CITIES`
-  name→county map; otherwise **abstain** (a miss beats a guessed village). The
-  structure is language-agnostic (ro/hu/et all settle via these signals);
-  `MAJOR_CITIES` is the one extensible, exact list — adding a city (name→county)
-  can never reintroduce village/city confusion.
+  (name == county, e.g. Iași, Tartu — any language), and the packed `isMajor` flag
+  (container | capital | seat | dominant); otherwise **abstain** (a miss beats a guessed
+  village). The structure is language-agnostic (ro/hu/et all settle via these signals).
 - **Fuzzy** matching is applied only to the structured location field (never free
   text — edit-distance-1 of common Romanian words hits villages catastrophically).
 

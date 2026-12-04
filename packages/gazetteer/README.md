@@ -32,10 +32,10 @@ packages/gazetteer/
 │   ├── gazetteer-index.ts# legacy JSON index + GazetteerReader interface
 │   ├── gazetteer-bin.ts  # runtime binary: pack() + GazetteerBin + openGazetteer[Sync] + DATA_DIR
 │   ├── location-store.ts # build-time: GeoNames import + enrichment + MySQL/JSONL store
-│   ├── patterns.ts       # per-locale query-time config (stop-names, type-words, exonym langs)
+│   ├── patterns.ts       # per-locale runtime config: stop-names, tier cues, subdivisions, specificity templates
 │   ├── place.ts          # GazetteerPlace + depth model
 │   ├── normalize.ts  tokenizer.ts  types.ts   # package-owned primitives (self-contained)
-├── tests/  gazetteer.spec.ts  gazetteer-bin.spec.ts  artifact-sync.spec.ts  patterns-integrity.spec.ts  …
+├── tests/  gazetteer.spec.ts  gazetteer-bin.spec.ts  artifact-sync.spec.ts  patterns-artifact.spec.ts  …
 ├── scripts/  resolve-location.ts  download-geonames.sh  build-boundaries.ts
 └── data/
     ├── gazetteer.gzb          # shipped runtime artifact (packed)
@@ -152,9 +152,10 @@ whole set with `bash scripts/download-geonames.sh`.
 - `tests/artifact-sync.spec.ts` — the committed `gazetteer.gzb` must byte-equal
   `pack(JSONL, boundaries)`, and the dataset meta checksum must match the JSONL. Fails if
   the dataset or boundaries changed without re-running `npm run pack`.
-- `tests/patterns-integrity.spec.ts` — every exonym target, subdivision parent and
-  major-city parent slug in `patterns.ts` must exist in the committed dataset (they are
-  keyed by GeoNames-derived slugs, so a rebuild can orphan them).
+- `tests/patterns-artifact.spec.ts` — every intended alias in `tests/fixtures/aliases.json`
+  (exonyms, `főváros`, the HU district rule) must resolve from the committed `gazetteer.gzb`.
+  A failing alias is missing from the dataset: add it to `RECORD_ALIASES_BY_COUNTRY` in
+  `src/location-store.ts`, then `npm run build:dataset && npm run pack`.
 
 (The extractor↔location dispatch test lives in the **host** repo — `test/extractor-location.spec.ts` — since it exercises `TermExtractor`.)
 
@@ -162,11 +163,17 @@ whole set with `bash scripts/download-geonames.sh`.
 
 ## Known caveats / roadmap
 
-- **The production binary ignores `majorCities` and `exonyms`.** The `.gzb` precomputes
-  `isMajor` (container | capital | seat | dominant) and `openGazetteer()` never injects
-  exonyms; only the legacy `GazetteerIndex` path applies those two tables. Native dataset
-  surfaces already resolve every current exonym entry. `subdivisions` is the only
-  `patterns.ts` table that runs against the binary.
+- **Runtime contract of `patterns.ts`.** The shipped package is `gazetteer.gzb`; production
+  reads only `stopNames`, `tierCues`, `subdivisions` and `specificityTemplates` from
+  `patterns.ts`. The `.gzb` precomputes `isMajor` (container | capital | seat | dominant), and
+  aliases are dataset surfaces (`RECORD_ALIASES_BY_COUNTRY` in `src/location-store.ts`, applied
+  at `build:dataset`). The legacy `GazetteerIndex` takes `majorCities`/`exonyms` only by
+  injection.
+- **HU districts.** `kerület` resolves to Budapest only after a district identifier (Roman
+  I–XXIII or dotted 1–23) at the start of the clause; `splitLocationClauses` and the resolver
+  keep the ordinal attached across clause splitting. Ceilings: comma-separated
+  "Miskolc, 1. kerület" still yields Budapest, and the generic splitter drops one-character
+  clauses, so single-character ordinals are only recognised via `splitLocationClauses`.
 - **Same-name recall**: where GeoNames population is sparse (parts of NG/ET) there's no
   dominant winner, so the resolver abstains.
 - **NG alternates are English-only** (no Yoruba `Eko` etc.); add languages to

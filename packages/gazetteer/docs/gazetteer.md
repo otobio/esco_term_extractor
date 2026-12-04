@@ -21,8 +21,9 @@ should be excluded or handled by the caller's inference layer.
 Two layers, in order:
 
 1. **Build inputs** — GeoNames dumps in `data/geonames/` plus the code-owned
-   enrichment in `src/location-store.ts` and `src/patterns.ts` (language filters,
-   exonyms, stop-names, thresholds).
+   enrichment in `src/location-store.ts` (language filters, alias overrides, thresholds)
+   and the runtime tables in `src/patterns.ts` (stop-names, tier cues, subdivisions,
+   specificity templates). Aliases belong in `location-store.ts`, not `patterns.ts`.
 2. **Committed artifacts** — `data/location/location-dataset.jsonl` (+ `.meta.json`)
    and `data/gazetteer.gzb`, both tracked in git.
 
