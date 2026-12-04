@@ -357,12 +357,13 @@ npm run build:index                     # embedding + lexical index (downloads m
 npm run build:index -- --alias-embed --alias-cap 8          # higher recall (slower/larger)
 npm run hubness:backfill                # backfill hubness bias into the index
 
-# Gazetteer dataset + runtime binary — in packages/gazetteer                     [DB]
+# Gazetteer dataset + runtime binary — in packages/gazetteer
 cd packages/gazetteer
 bash scripts/download-geonames.sh       # fetch GeoNames build inputs (offline rebuild)
-npm run build:dataset                   # GeoNames → enrich → MySQL + data/location/*.jsonl
+npm run build:dataset                   # GeoNames → enrich → data/location/*.jsonl
 npm run pack                            # → data/gazetteer.gzb (shipped runtime artifact)
-npm run stats                           # inspect the stored dataset
+npm run check:dataset                   # prove inputs reproduce the committed dataset
+# npm run build:dataset -- --mysql      # optional write-only MySQL copy; `npm run stats` inspects it
 ```
 
 ### Eval & calibration

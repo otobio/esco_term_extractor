@@ -1,0 +1,13 @@
+{
+  "downloadedAt": "2026-12-04T06:10:33.378Z",
+  "source": "https://download.geonames.org/export/dump/",
+  "files": {
+    "RO.txt": "1346861d384996d0992acd16c88a925098090fef2ba85059d25243926d000ee5",
+    "NG.txt": "c545b3c0d8a127a24277f4d530fc345dda44b8cdb4697b7f912b8e7f7f6ec9b2",
+    "HU.txt": "bcf7eb4f3fd79a9d66690561c9780e93e31149532f26fddabfbf9ebf0347ab4d",
+    "EE.txt": "df9716a1cf9747931e7cc6e8646a7c320b357ae683bb9d1526dc270c6ddf26ca",
+    "LV.txt": "785dbdbfbf7e5f0146641cacd343ecbf4934efc0eb290945e00e73b59e866851",
+    "LT.txt": "930f0d4e7f6a7455eb7de42da00464b0d4704aeed915410e245ae24dd661488d",
+    "alternateNamesV2.txt": "999735d399cdd019790954892971c3cfbcf1e25c24ca039e8b8cfdc001a03115"
+  }
+}

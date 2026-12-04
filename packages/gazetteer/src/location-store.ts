@@ -37,10 +37,14 @@
  * enrich()'s pruning step below, never by isAdminSeat/isMajor.
  *
  * CLI:
- *   tsx src/gazetteer/location-store.ts build   --geonames-dir <dir> [--database location_search_engine] [--min-pop 3000] [--file data/location]
- *   tsx src/gazetteer/location-store.ts stats    [--database location_search_engine]
- *   tsx src/gazetteer/location-store.ts validate  --file data/location
+ *   tsx src/location-store.ts build    --geonames-dir <dir> --altnames <file> --file data/location [--mysql] [--database location_search_engine] [--min-pop 3000]
+ *   tsx src/location-store.ts check    --geonames-dir <dir> --altnames <file> --file data/location   (rebuild in memory, compare checksum to the committed dataset)
+ *   tsx src/location-store.ts inputs   write|verify --geonames-dir <dir> --altnames <file>           (SOURCES.json of input SHA-256 hashes)
+ *   tsx src/location-store.ts validate --file data/location
+ *   tsx src/location-store.ts stats    [--database location_search_engine]                           (needs MySQL populated via build --mysql)
  *
+ * The JSONL dataset is built entirely from GeoNames inputs + code-owned enrichment in this file.
+ * MySQL is an optional write-only copy (`build --mysql`); it is never read back by build/pack/runtime.
  * MySQL (env, local defaults): MYSQL_HOST=localhost MYSQL_PORT=3306 MYSQL_USER=root
  *   MYSQL_PASSWORD=root MYSQL_DATABASE=location_search_engine . Requires `mysql2`.
  * GeoNames dumps: per-country `<ISO>.txt` from download.geonames.org/export/dump/.
@@ -48,7 +52,7 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { normalizeText } from './normalize.js';
@@ -470,6 +474,7 @@ const ENGLISH_TYPE_WORDS: Partial<Record<LocationKind, string[]>> = {
 const RECORD_ALIASES_BY_COUNTRY: Record<string, Record<string, string[]>> = {
   hu: {
     'csongrad megye': ['Csongrád-Csanád megye', 'Csongrád-Csanád county'],
+    budapest: ['főváros', 'fővárosi'],
   },
 };
 
@@ -930,38 +935,115 @@ export async function statsMysql(cfg: MysqlSink): Promise<void> {
 
 // ─────────────────────────────────────────────────────────────────────── CLI
 
+const INPUTS_FILE = 'SOURCES.json';
+
+interface BuildOptions {
+  geonamesDir: string;
+  altnamesPath: string | undefined;
+  thresholds: DatasetMeta['thresholds'];
+}
+
+async function sha256File(path: string): Promise<string> {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+function inputFilePaths(geonamesDir: string, altnamesPath: string | undefined): string[] {
+  const dumps = DEFAULT_GEONAMES.map((g) => join(geonamesDir, g.file));
+  return altnamesPath ? [...dumps, altnamesPath] : dumps;
+}
+
+async function hashInputs(geonamesDir: string, altnamesPath: string | undefined): Promise<Record<string, string>> {
+  const hashes: Record<string, string> = {};
+  for (const path of inputFilePaths(geonamesDir, altnamesPath)) {
+    hashes[basename(path)] = await sha256File(path);
+  }
+  return hashes;
+}
+
+async function writeInputs(geonamesDir: string, altnamesPath: string | undefined): Promise<void> {
+  const files = await hashInputs(geonamesDir, altnamesPath);
+  const doc = { downloadedAt: new Date().toISOString(), source: 'https://download.geonames.org/export/dump/', files };
+  await writeFile(join(geonamesDir, INPUTS_FILE), `${JSON.stringify(doc, null, 2)}\n`);
+  console.log(`✓ wrote ${join(geonamesDir, INPUTS_FILE)} (${Object.keys(files).length} files)`);
+}
+
+async function verifyInputs(geonamesDir: string, altnamesPath: string | undefined): Promise<string[]> {
+  const recorded = JSON.parse(await readFile(join(geonamesDir, INPUTS_FILE), 'utf8')).files as Record<string, string>;
+  const actual = await hashInputs(geonamesDir, altnamesPath);
+  return Object.keys(actual).filter((name) => recorded[name] !== actual[name]);
+}
+
+async function buildRecords(opts: BuildOptions): Promise<{ records: LocationRecord[]; report: EnrichReport }> {
+  const raw = [...(await readGeonames(opts.geonamesDir)), ...europeanCountryRows()];
+  if (opts.altnamesPath) {
+    const altMap = await loadAlternateNames(opts.altnamesPath, raw);
+    const hit = applyAlternateNames(raw, altMap);
+    console.log(`alt-names: language-filtered exonyms attached to ${hit} places (from ${opts.altnamesPath})`);
+  }
+  return enrich(raw, opts.thresholds);
+}
+
+function jsonlOf(records: LocationRecord[]): string {
+  return `${records.map((r) => JSON.stringify(r)).join('\n')}\n`;
+}
+
+function datasetSources(): string {
+  return `geonames:${DEFAULT_GEONAMES.map((g) => g.iso).join(',')}`;
+}
+
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
       'geonames-dir': { type: 'string' },
-      altnames: { type: 'string' }, // path to alternateNamesV2.txt (language-tagged exonyms)
+      altnames: { type: 'string' },
+      mysql: { type: 'boolean', default: false },
       database: { type: 'string', default: 'location_search_engine' },
-      file: { type: 'string' }, // optional JSONL export dir
+      file: { type: 'string' },
       'min-pop': { type: 'string', default: '3000' },
       'dominance-ratio': { type: 'string', default: '3' },
     },
   });
   const cmd = positionals[0] ?? 'build';
+  const thresholds = { minPopulation: Number(values['min-pop']), dominanceRatio: Number(values['dominance-ratio']) };
 
-  if (cmd === 'build') {
-    const dir = values['geonames-dir'];
-    if (!dir) throw new Error('build requires --geonames-dir <dir with the DEFAULT_GEONAMES country dumps>');
-    const thresholds = { minPopulation: Number(values['min-pop']), dominanceRatio: Number(values['dominance-ratio']) };
-    console.log(`Importing GeoNames from ${dir} → enrich (Jobs profile) → MySQL ${values.database} …`);
-    const raw = [...(await readGeonames(dir)), ...europeanCountryRows()];
-    if (values.altnames) {
-      const m = await loadAlternateNames(values.altnames, raw);
-      const hit = applyAlternateNames(raw, m);
-      console.log(`alt-names: language-filtered exonyms attached to ${hit} places (from ${values.altnames})`);
+  if (cmd === 'inputs') {
+    const geonamesDir = values['geonames-dir'];
+    if (!geonamesDir) throw new Error('inputs requires --geonames-dir <dir>');
+    const action = positionals[1];
+    if (action === 'write') return writeInputs(geonamesDir, values.altnames);
+    if (action === 'verify') {
+      const changed = await verifyInputs(geonamesDir, values.altnames);
+      console.log(changed.length ? `⚠ inputs differ from ${INPUTS_FILE}: ${changed.join(', ')}` : `✓ inputs match ${INPUTS_FILE}`);
+      if (changed.length) process.exitCode = 1;
+      return;
     }
-    const { records, report } = enrich(raw, {
-      minPopulation: thresholds.minPopulation,
-      dominanceRatio: thresholds.dominanceRatio,
-    });
-    const issues = validate(records);
-    const jsonl = `${records.map((r) => JSON.stringify(r)).join('\n')}\n`;
-    const meta = buildMeta(records, `geonames:${DEFAULT_GEONAMES.map((g) => g.iso).join(',')}`, thresholds, jsonl);
+    throw new Error('inputs requires an action: write | verify');
+  }
+
+  if (cmd === 'build' || cmd === 'check') {
+    const geonamesDir = values['geonames-dir'];
+    if (!geonamesDir) throw new Error(`${cmd} requires --geonames-dir <dir with the DEFAULT_GEONAMES country dumps>`);
+    if (!values.file) throw new Error(`${cmd} requires --file <dataset dir>`);
+    const changed = await verifyInputs(geonamesDir, values.altnames).catch(() => null);
+    if (changed === null) console.log(`⚠ no ${INPUTS_FILE} in ${geonamesDir}; input provenance unverified (run: inputs write)`);
+    else if (changed.length) console.log(`⚠ inputs differ from ${INPUTS_FILE}: ${changed.join(', ')}`);
+
+    console.log(`Importing GeoNames from ${geonamesDir} → enrich (Jobs profile) …`);
+    const { records, report } = await buildRecords({ geonamesDir, altnamesPath: values.altnames, thresholds });
+    const jsonl = jsonlOf(records);
+
+    if (cmd === 'check') {
+      const committed = (await loadFile(values.file)).meta.checksum;
+      const rebuilt = createHash('sha256').update(jsonl).digest('hex');
+      console.log(rebuilt === committed ? `✓ rebuild matches committed dataset (${rebuilt.slice(0, 12)}…)` : `✗ rebuild ${rebuilt.slice(0, 12)}… != committed ${committed.slice(0, 12)}…`);
+      if (rebuilt !== committed) process.exitCode = 1;
+      return;
+    }
+
+    const meta = buildMeta(records, datasetSources(), thresholds, jsonl);
     console.log(
       `read ${report.read} · kept ${report.kept} · pruned ${report.prunedSettlements} · orphans ${report.orphans} · rescued (unknown-population admin seats) ${report.rescuedUnknownPopulationSeats}`,
     );
@@ -969,16 +1051,17 @@ async function main(): Promise<void> {
       `surfaces ${meta.counts.surfaces} · stopwords ${report.stopwords} · dominant groups ${report.dominantGroups} · still-ambiguous ${report.ambiguousGroups}`,
     );
     console.log(`by kind: ${JSON.stringify(meta.counts.byKind)}`);
+    const issues = validate(records);
     console.log(
       issues.length
         ? `⚠ ${issues.length} validation issues (first 10): ${JSON.stringify(issues.slice(0, 10))}`
         : '✓ validation clean',
     );
-    await writeMysql({ database: values.database }, records, meta);
-    console.log(`✓ wrote MySQL ${values.database} (place + place_surface + build_run)`);
-    if (values.file) {
-      await saveFile(values.file, records, meta.sources, thresholds);
-      console.log(`✓ exported JSONL → ${values.file}/`);
+    await saveFile(values.file, records, meta.sources, thresholds);
+    console.log(`✓ exported JSONL → ${values.file}/`);
+    if (values.mysql) {
+      await writeMysql({ database: values.database }, records, meta);
+      console.log(`✓ wrote MySQL ${values.database} (place + place_surface + build_run)`);
     }
     return;
   }
@@ -997,27 +1080,7 @@ async function main(): Promise<void> {
     );
     return;
   }
-  if (cmd === 'add-countries') {
-    if (!values.file) throw new Error('add-countries requires --file <dir>');
-    const { records: existing, meta } = await loadFile(values.file);
-    const existingCountries = new Set(existing.map((r) => r.countryCode));
-    const rows = europeanCountryRows().filter((r) => {
-      const cc = asStr(r.country_code);
-      const already = existingCountries.has(cc);
-      if (already) console.log(`skip ${asStr(r.name)} (${cc}): countryCode already present`);
-      return !already;
-    });
-    const { records: added, report } = enrich(rows);
-    const existingKeys = new Set(existing.map((r) => r.key));
-    const collide = added.filter((r) => existingKeys.has(r.key));
-    if (collide.length) throw new Error(`key collision: ${collide.map((r) => r.key).join(', ')}`);
-    const merged = [...existing, ...added];
-    const newMeta = await saveFile(values.file, merged, `${meta.sources};european-countries`, meta.thresholds);
-    console.log(`added ${added.length} country records (${report.stopwords} stopwords) → ${merged.length} total`);
-    console.log(`by kind: ${JSON.stringify(newMeta.counts.byKind)}`);
-    return;
-  }
-  console.error(`unknown command: ${cmd} (build | stats | validate | add-countries)`);
+  console.error(`unknown command: ${cmd} (build | check | inputs | validate | stats)`);
   process.exit(1);
 }
 

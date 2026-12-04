@@ -8,7 +8,7 @@
  * keeps a tier-cue word's period or colon ("jud. Alba", "Județ: Alba") from splitting the cue off its name.
  */
 import { normalizeText } from './normalize.js';
-import { TIER_CUES } from './patterns.js';
+import { DISTRICT_ORDINAL, TIER_CUES } from './patterns.js';
 import type { Clause } from './types.js';
 
 const CLAUSE_SPLIT = /[\r\n\t.,;:•·▪‣◦•|/]+|\s+(?:and|or|și|si|sau|és|es|vagy|ja|või|voi)\s+/giu;
@@ -28,9 +28,14 @@ export function splitClauses(text: string, source: string): Clause[] {
 const CUE_WORDS = new Set([...TIER_CUES.values()].flatMap((cues) => [...cues.keys()]));
 const CUE_PUNCTUATION = /(\p{L}+)[.:]+(\s*)(?=\p{L})/gu;
 
+const ORDINAL_DOT = '\u2024';
+const DISTRICT_PUNCTUATION = new RegExp(`(?<![\\p{L}\\d])(${DISTRICT_ORDINAL})\\.(\\s*)(?=ker[uü]let)`, 'giu');
+
 export function splitLocationClauses(text: string, source: string): Clause[] {
-  const joined = text.replace(CUE_PUNCTUATION, (m, word: string, gap: string) =>
-    CUE_WORDS.has(normalizeText(word)) ? `${word}${gap || ' '}` : m,
-  );
-  return splitClauses(joined, source);
+  const joined = text
+    .replace(CUE_PUNCTUATION, (m, word: string, gap: string) =>
+      CUE_WORDS.has(normalizeText(word)) ? `${word}${gap || ' '}` : m,
+    )
+    .replace(DISTRICT_PUNCTUATION, `$1${ORDINAL_DOT}$2`);
+  return splitClauses(joined, source).map((c) => ({ ...c, text: c.text.replaceAll(ORDINAL_DOT, '.') }));
 }

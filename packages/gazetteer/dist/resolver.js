@@ -47,7 +47,7 @@
  *   can supply synthetic data without coupling to real locale data.
  */
 import { normalizeText, words } from './normalize.js';
-import { SPECIFICITY_TEMPLATES, STOP_NAMES, SUBDIVISIONS, TIER_CUES } from './patterns.js';
+import { DISTRICT_ORDINAL, SPECIFICITY_TEMPLATES, STOP_NAMES, SUBDIVISIONS, TIER_CUES } from './patterns.js';
 export const GAZETTEER_CONFIG = {
     maxPerBucket: 8,
     fuzzyMinLen: 5,
@@ -65,6 +65,15 @@ function baseName(displayName) {
     const comma = displayName.indexOf(',');
     return normalizeText(comma >= 0 ? displayName.slice(0, comma) : displayName);
 }
+const BARE_ORDINAL = new RegExp(`^${DISTRICT_ORDINAL}$`, 'i');
+function adjacentOrdinalJoin(clauses, i) {
+    const next = clauses[i + 1];
+    if (!next)
+        return undefined;
+    if (!BARE_ORDINAL.test(clauses[i].text))
+        return undefined;
+    return `${clauses[i].text}. ${next.text}`;
+}
 const CUE_WORDS = new Set([...TIER_CUES.values()].flatMap((cues) => [...cues.keys()]));
 export class GazetteerResolver {
     gaz;
@@ -78,9 +87,12 @@ export class GazetteerResolver {
         const mentions = [];
         if (structuredLocation)
             this.scanSpans(structuredLocation, 'structured', mentions);
-        for (const c of clauses) {
+        for (const [i, c] of clauses.entries()) {
             this.scanSpans(c.text, 'text', mentions);
             this.scanSubdivisions(c.text, mentions);
+            const joined = adjacentOrdinalJoin(clauses, i);
+            if (joined)
+                this.scanSubdivisions(joined, mentions);
         }
         if (!mentions.length)
             return [];

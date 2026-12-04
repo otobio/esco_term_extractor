@@ -8,8 +8,8 @@ matching.
 ## What The Package Owns
 
 - A country-gated gazetteer for supported locales.
-- A build pipeline that imports GeoNames data, enriches it, stores it in MySQL,
-  and then packs a runtime binary.
+- A build pipeline that imports GeoNames data, enriches it into a JSONL dataset,
+  and packs a runtime binary. MySQL is an optional side copy of the dataset.
 - A resolver that works from exact surfaces and admin hierarchy, not embeddings.
 - A compatibility JSON index for legacy callers.
 
@@ -18,32 +18,55 @@ should be excluded or handled by the caller's inference layer.
 
 ## Source Of Truth
 
-The curated source of truth is the MySQL database named
-`location_search_engine`.
+Two layers, in order:
 
-The database stores the canonical place tree and the surfaces attached to each
-place. The runtime binary is generated from that database. That means the
-correct workflow for data fixes is:
+1. **Build inputs** — GeoNames dumps in `data/geonames/` plus the code-owned
+   enrichment in `src/location-store.ts` and `src/patterns.ts` (language filters,
+   exonyms, stop-names, thresholds).
+2. **Committed artifacts** — `data/location/location-dataset.jsonl` (+ `.meta.json`)
+   and `data/gazetteer.gzb`, both tracked in git.
 
-1. Change the database through an idempotent migration or importer update.
-2. Rebuild the exported dataset.
-3. Repack the runtime binary.
-4. Verify the resolver behavior.
+The JSONL is produced in memory by the importer and written straight to disk. It is
+**never read back from MySQL**, so editing MySQL rows does not change the dataset or
+the binary. MySQL (`location_search_engine`: `place`, `place_surface`, `build_run`)
+is an optional write-only copy (`build:dataset -- --mysql`) for ad-hoc SQL inspection.
 
-Do not hand-edit generated artifacts when the durable change belongs in the DB.
+Durable data fixes therefore go into the importer/enrichment code, then a rebuild.
+Do not hand-edit the JSONL or the `.gzb`, and do not rely on one-off DB edits.
 
 ## Build Flow
 
-The build is intentionally staged.
+| Goal | Command | Needs |
+|---|---|---|
+| Use the gazetteer | nothing — `data/gazetteer.gzb` is committed | — |
+| Re-pack the binary | `npm run pack` | `data/location/*.jsonl`, `data/boundaries/*.adjacency.json` |
+| Rebuild neighbour adjacency | `npm run build:boundaries` | OSM extracts (see `docs/boundaries.md`) |
+| Fetch GeoNames inputs | `bash scripts/download-geonames.sh` (also writes `data/geonames/SOURCES.json`) | network |
+| Rebuild the dataset | `npm run build:dataset`, then `npm run pack` | `data/geonames/*` (no MySQL) |
+| Prove the committed dataset is reproducible | `npm run check:dataset` | same inputs; exits 1 on checksum mismatch |
+| Verify inputs are the recorded ones | `npm run inputs:verify` | `SOURCES.json` |
+| Optional MySQL copy | `npm run build:dataset -- --mysql` (`MYSQL_*` env, `mysql2`) | MySQL; `npm run stats` reads it |
+
+`alternateNamesV2.txt` must be named exactly that in `data/geonames/` (the script
+default). Only `--mysql` and `stats` touch MySQL; `pack` and runtime never do.
+
+Standard workflow for any data change: edit the enrichment code in
+`src/location-store.ts` → `npm run build:dataset` → `npm run pack` → `npm test` →
+`npm run check:dataset` (must report a match) → commit the JSONL, meta and `.gzb`
+together. When GeoNames inputs are refreshed, commit the new `SOURCES.json` with them.
+
+`ALT_LANGS_BY_COUNTRY` filters alternate names per language for RO/NG/HU/ET. LV and LT
+are deliberately unfiltered: they keep the raw GeoNames alternates, and the tier-cue
+tests (e.g. `Cesis county` → the Cēsu novads unit) depend on those surfaces. Filtering
+them drops ~1,260 surfaces and fails those tests, so it needs a tier-cue redesign first.
+
+Stages of `build:dataset`:
 
 1. `src/location-store.ts` reads GeoNames inputs.
-2. The importer creates canonical place rows and surfaces.
-3. The dataset is written to MySQL and exported as JSONL.
+2. The importer enriches them into canonical place rows and surfaces.
+3. The rows are exported as JSONL (and upserted into MySQL only with `--mysql`).
 4. `src/gazetteer-bin.ts` packs the JSONL export into `data/gazetteer.gzb`.
 5. Query-time code loads the binary or falls back to the legacy JSON index.
-
-The build-time DB snapshot is the place where durable changes should be
-observable and debuggable.
 
 ## Tree Model
 
@@ -143,10 +166,9 @@ When adding a new location or locale variant:
 
 1. Check whether the canonical place already exists.
 2. Add a surface to the existing node if possible.
-3. Add or update a DB migration if the data must be written into the source of
-   truth.
-4. Rebuild the exported dataset.
-5. Repack the runtime binary.
+3. Encode the surface in the importer/enrichment code so it survives rebuilds.
+4. Rebuild the exported dataset (`npm run build:dataset`).
+5. Repack the runtime binary (`npm run pack`).
 6. Add a resolver test that proves the intended match.
 7. Add a negative test for the nearest false positive.
 
@@ -157,7 +179,7 @@ into the gazetteer.
 
 When a location fails to resolve:
 
-- Check the DB row in `location_search_engine`.
+- Check the row in `data/location/location-dataset.jsonl`.
 - Confirm the surface exists on the intended canonical node.
 - Confirm the country gate matches the locale.
 - Confirm the packed binary was regenerated from the updated export.
@@ -176,7 +198,6 @@ When a location resolves too broadly:
 - [`src/gazetteer-bin.ts`](../src/gazetteer-bin.ts)
 - [`src/gazetteer-index.ts`](../src/gazetteer-index.ts)
 - [`docs/boundaries.md`](boundaries.md) — neighbour/adjacency build, status and pending work
-- [`scripts/migrate-hu.ts`](../scripts/migrate-hu.ts)
 - [`tests/gazetteer.spec.ts`](../tests/gazetteer.spec.ts)
 - [`tests/location-store.spec.ts`](../tests/location-store.spec.ts)
 

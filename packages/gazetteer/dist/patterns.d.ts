@@ -7,6 +7,14 @@
  * The structural resolver logic (corroboration, admin-level, county-seat,
  * abstention, hierarchy) is language-agnostic; these lists only add per-locale
  * precision/recall and are the place to extend as coverage grows.
+ *
+ * Only `subdivisions` runs against the production binary; `majorCities` and `exonyms`
+ * are applied by the legacy `GazetteerIndex` alone. The HU `kerület` rule needs a district
+ * identifier (Roman I–XXIII or dotted 1–23) at the start of the clause, so bare `kerület`
+ * and "Miskolc 1. kerület" abstain; "Miskolc, 1. kerület" (comma-separated) is a known
+ * ceiling. `splitLocationClauses` and the resolver keep `III.` attached to `kerület`.
+ * `főváros` is a build-time Budapest alias in
+ * `RECORD_ALIASES_BY_COUNTRY` (location-store.ts).
  */
 import type { SupportedLanguage } from './types.js';
 export interface LocalePatterns {
@@ -22,7 +30,7 @@ export interface LocalePatterns {
         parentKey: string;
     }[];
     /** foreign / alternate-language names -> the canonical key they denote
-     *  ("bucharest" -> location:depth2:bucuresti). Injected as extra exact surfaces so
+     *  ("bucharest" -> location:depth2:bucharest_bucuresti). Injected as extra exact surfaces so
      *  an exonym resolves to the same place as its native name. */
     exonyms?: Record<string, string>;
     /** Depth-shape rules this locale's listings commonly follow (see
@@ -63,6 +71,7 @@ export interface SpecificityTemplate {
 }
 /** "{city}, {country}" — the near-universal job-listing convention. */
 export declare const TEMPLATE_CITY_COUNTRY: SpecificityTemplate;
+export declare const DISTRICT_ORDINAL = "(?:(?=[IVX])(?:XX(?:I{1,3})?|X?(?:IX|IV|V?I{0,3}))|(?:[1-9]|1\\d|2[0-3]))";
 export declare const LOCALE_PATTERNS: readonly LocalePatterns[];
 export declare const MAJOR_CITIES: ReadonlyMap<string, string>;
 export declare const STOP_NAMES: ReadonlySet<string>;

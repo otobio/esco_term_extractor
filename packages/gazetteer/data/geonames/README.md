@@ -7,3 +7,7 @@ the dataset (`npm run build:dataset`).
 `alternateNamesV2.txt` (~742 MB) is git-ignored; fetch it (and refresh the dumps) with:
 
     bash packages/gazetteer/scripts/download-geonames.sh
+
+`SOURCES.json` records the SHA-256 of each input (written by the download script, checked by
+`npm run inputs:verify` and warned on by `build:dataset`). Commit it whenever inputs change.
+`alternateNamesV2.txt` must keep exactly that file name.

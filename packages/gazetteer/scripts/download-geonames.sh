@@ -10,4 +10,5 @@ for c in RO NG HU EE LV LT; do
 done
 curl -fsS -o "$DIR/alternateNamesV2.zip" "$BASE/alternateNamesV2.zip"
 unzip -o -q "$DIR/alternateNamesV2.zip" alternateNamesV2.txt -d "$DIR" && rm -f "$DIR/alternateNamesV2.zip"
+cd "$DIR/../.." && npm run --silent inputs:write
 echo "geonames ready in $DIR"

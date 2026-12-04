@@ -18,8 +18,10 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "build:dataset": "tsx src/location-store.ts build --geonames-dir ./data/geonames --altnames ./data/geonames/alternateNamesV2.txt --database location_search_engine --min-pop 3000 --file ./data/location",
-    "migrate:hu": "tsx scripts/migrate-hu.ts",
+    "build:dataset": "tsx src/location-store.ts build --geonames-dir ./data/geonames --altnames ./data/geonames/alternateNamesV2.txt --min-pop 3000 --file ./data/location",
+    "check:dataset": "tsx src/location-store.ts check --geonames-dir ./data/geonames --altnames ./data/geonames/alternateNamesV2.txt --min-pop 3000 --file ./data/location",
+    "inputs:write": "tsx src/location-store.ts inputs write --geonames-dir ./data/geonames --altnames ./data/geonames/alternateNamesV2.txt",
+    "inputs:verify": "tsx src/location-store.ts inputs verify --geonames-dir ./data/geonames --altnames ./data/geonames/alternateNamesV2.txt",
     "build:boundaries": "tsx scripts/build-boundaries.ts",
     "pack": "tsx src/gazetteer-bin.ts pack --file ./data/location --out ./data/gazetteer.gzb",
     "stats": "tsx src/location-store.ts stats",

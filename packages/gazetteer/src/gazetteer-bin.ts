@@ -507,7 +507,7 @@ function bounded(a: string, b: string, max: number): number {
 
 // ───────────────────────────────────────────────────────────────────────── CLI
 
-async function loadBoundaryEdges(dir: string): Promise<[string, string][]> {
+export async function loadBoundaryEdges(dir: string): Promise<[string, string][]> {
   const { readdir } = await import('node:fs/promises');
   const files = (await readdir(dir).catch(() => [])).filter((f) => f.endsWith('.adjacency.json')).sort();
   const edges: [string, string][] = [];

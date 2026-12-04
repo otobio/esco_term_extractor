@@ -122,6 +122,9 @@ describe('splitLocationClauses', () => {
     ['Județ: Alba', ['Județ Alba']],
     ['Angajam in jud. Alba, Romania', ['Angajam in jud Alba', 'Romania']],
     ['Str. Mare, Cluj', ['Str', 'Mare', 'Cluj']],
+    ['III. kerület', ['III. kerület']],
+    ['Budapest, XIII. kerület', ['Budapest', 'XIII. kerület']],
+    ['3. kerület', ['3. kerület']],
   ])('%s', (text, expected) => {
     expect(splitLocationClauses(text, 'text').map((c) => c.text)).toEqual(expected);
   });

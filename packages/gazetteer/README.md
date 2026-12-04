@@ -7,7 +7,7 @@ its whole lifecycle (import → enrich → store → pack → resolve) and impor
 from the host app.
 
 Deliberately **not** modeling POIs, streets, neighborhoods, or physical features.
-Markets (starter set): **Romania `ro`, Nigeria `ng`, Hungary `hu`, Estonia `et`**.
+Markets: **Romania `ro`, Nigeria `ng`, Hungary `hu`, Estonia `et`, Latvia `lv`, Lithuania `lt`**.
 Locale ≈ country code; the resolver gates matches to one country.
 
 ---
@@ -35,13 +35,13 @@ packages/gazetteer/
 │   ├── patterns.ts       # per-locale query-time config (stop-names, type-words, exonym langs)
 │   ├── place.ts          # GazetteerPlace + depth model
 │   ├── normalize.ts  tokenizer.ts  types.ts   # package-owned primitives (self-contained)
-├── tests/  gazetteer.spec.ts  gazetteer-bin.spec.ts
-├── scripts/  resolve-location.ts  download-geonames.sh
+├── tests/  gazetteer.spec.ts  gazetteer-bin.spec.ts  artifact-sync.spec.ts  patterns-integrity.spec.ts  …
+├── scripts/  resolve-location.ts  download-geonames.sh  build-boundaries.ts
 └── data/
     ├── gazetteer.gzb          # shipped runtime artifact (packed)
     ├── gazetteer.json         # legacy JSON index
-    ├── location/*.jsonl       # enriched dataset export (from build:dataset)
-    └── geonames/              # build inputs (RO/NG/HU/EE.txt + alternateNamesV2.txt, gitignored)
+    ├── location/*.jsonl       # enriched dataset (from build:dataset) — committed, input to pack
+    └── geonames/              # build inputs (country dumps + alternateNamesV2.txt, gitignored)
 ```
 
 `normalize` / `tokenizer` / `types` are small copies so the package is fully
@@ -52,21 +52,24 @@ self-contained; TS structural typing bridges them to the host's identical types.
 ## The pipeline
 
 ```
-BUILD TIME (offline, re-runnable)                         │  RUNTIME
- data/geonames/  ──location-store──▶ MySQL location_search_engine
-   RO/NG/HU/EE.txt  (import→enrich)     (place/place_surface/build_run, editable base)
-   alternateNamesV2 ──▶ ─────┐               │                        │
-                             ▼               ▼                        │
-                    data/location/*.jsonl ──gazetteer-bin.pack──▶ data/gazetteer.gzb ─┼─▶ GazetteerBin.load
-                    (export/intermediate)      359 KB binary        │        │
+BUILD TIME (offline, re-runnable)                                  │  RUNTIME
+ data/geonames/*.txt + alternateNamesV2.txt   (hashes: SOURCES.json)│
+   + code-owned enrichment (src/location-store.ts)                  │
+        │  npm run build:dataset                                    │
+        ▼                                                           │
+ data/location/location-dataset.jsonl  (committed)                  │
+ data/boundaries/*.adjacency.json      (committed)                  │
+        │  npm run pack                                             │
+        ▼                                                           │
+ data/gazetteer.gzb  (committed, ~536 KB) ──────────────────────────┼─▶ GazetteerBin.load
                                                                     │        ▼
-                                                                    │  GazetteerResolver
+   optional write-only copy: build:dataset -- --mysql               │  GazetteerResolver
                                                                     │   ├─ free-text (titles/descriptions)
                                                                     │   └─ structured location field
 ```
 
-- **MySQL is the curated, re-updatable source-of-truth**; locations change rarely, so
-  a point-in-time snapshot is fine.
+- **The committed JSONL dataset is what `pack` reads.** MySQL is an optional
+  write-only copy; it is not read back and is not needed to pack or run.
 - **`data/gazetteer.gzb` is the shipped runtime artifact** — memory-lean, zero-parse.
 - The engine reads a `GazetteerReader`, satisfied by both the binary and the JSON index.
 
@@ -97,8 +100,9 @@ One little-endian buffer of **columnar typed-array sections + UTF-8 blobs**, loa
 population tiebreak is realized *in data* and the runtime needs no `patterns.ts`.
 `exact()` = byte-compare binary search; fuzzy trigrams build lazily.
 
-Measured vs the JSON index (same 3,017 places): **359 KB** artifact, **~0.7 ms** load,
-**~33 KB** resident (~150× less), ~1 µs/lookup.
+Current artifact: 3,793 places, 4,533 border edges, **536 KB**. Load-time and memory
+figures vs the JSON index (**~0.7 ms** load, **~33 KB** resident, ~1 µs/lookup) were
+measured on an earlier 3,017-place build and have not been re-measured.
 
 ---
 
@@ -115,11 +119,14 @@ location resolution.
 ## Commands (run inside the package, or from repo root)
 
 ```bash
-# rebuild the dataset from GeoNames → MySQL + JSONL export
-npm run build:dataset          # (needs MySQL; env MYSQL_* , defaults root/root@localhost)
+# rebuild the dataset from GeoNames → JSONL export
+bash scripts/download-geonames.sh   # fetch inputs + write data/geonames/SOURCES.json
+npm run build:dataset          # no MySQL needed; add `-- --mysql` for the optional copy
+npm run check:dataset          # rebuild in memory, must match the committed checksum
+npm run inputs:verify          # inputs still match SOURCES.json
 npm run stats                  # inspect the stored dataset
 
-# pack the shipped runtime binary from the dataset export
+# pack the shipped runtime binary from the committed JSONL — no MySQL needed
 npm run pack                   # → data/gazetteer.gzb
 
 # quick manual resolve (also available from repo root: `npm run resolve:location -- …`)
@@ -142,6 +149,12 @@ whole set with `bash scripts/download-geonames.sh`.
   patterns) + a data-integrity block over the real patterns.
 - `tests/gazetteer-bin.spec.ts` — lossless binary round-trip + the real resolver driven
   over it.
+- `tests/artifact-sync.spec.ts` — the committed `gazetteer.gzb` must byte-equal
+  `pack(JSONL, boundaries)`, and the dataset meta checksum must match the JSONL. Fails if
+  the dataset or boundaries changed without re-running `npm run pack`.
+- `tests/patterns-integrity.spec.ts` — every exonym target, subdivision parent and
+  major-city parent slug in `patterns.ts` must exist in the committed dataset (they are
+  keyed by GeoNames-derived slugs, so a rebuild can orphan them).
 
 (The extractor↔location dispatch test lives in the **host** repo — `test/extractor-location.spec.ts` — since it exercises `TermExtractor`.)
 
@@ -149,9 +162,11 @@ whole set with `bash scripts/download-geonames.sh`.
 
 ## Known caveats / roadmap
 
-- **`SUBDIVISIONS` keys are stale** — `patterns.ts` still references pre-GeoNames keys
-  (`location:depth2:bucuresti`), so `"Sector 2" → Bucharest` is a no-op (Bucharest still
-  resolves via its exonym surface). Update the subdivision parent keys.
+- **The production binary ignores `majorCities` and `exonyms`.** The `.gzb` precomputes
+  `isMajor` (container | capital | seat | dominant) and `openGazetteer()` never injects
+  exonyms; only the legacy `GazetteerIndex` path applies those two tables. Native dataset
+  surfaces already resolve every current exonym entry. `subdivisions` is the only
+  `patterns.ts` table that runs against the binary.
 - **Same-name recall**: where GeoNames population is sparse (parts of NG/ET) there's no
   dominant winner, so the resolver abstains.
 - **NG alternates are English-only** (no Yoruba `Eko` etc.); add languages to

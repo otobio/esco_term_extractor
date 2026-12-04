@@ -62,3 +62,4 @@ export declare function openGazetteer(dataDir?: string): Promise<GazetteerResolv
 /** Synchronous variant of {@link openGazetteer} (binary only, no JSON fallback) —
  *  for the inference-layer global that must initialize on a sync code path. */
 export declare function openGazetteerSync(dataDir?: string): GazetteerResolver | undefined;
+export declare function loadBoundaryEdges(dir: string): Promise<[string, string][]>;

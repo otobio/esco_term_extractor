@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-11T06:02:16.466Z",
+  "generatedAt": "2026-12-04T06:44:44.351Z",
   "sources": "geonames:RO,NG,HU,EE,LV,LT",
   "thresholds": {
     "minPopulation": 3000,
@@ -13,9 +13,9 @@
       "settlement": 3583,
       "admin1": 167
     },
-    "surfaces": 9459,
+    "surfaces": 9463,
     "stopwords": 3,
     "dominant": 3444
   },
-  "checksum": "e13bb88da455e8c2c0f74e9576f28c893486d22912922fd28ee1e7d4fdc3a3b4"
+  "checksum": "43e396b784e99a4218e118a6f12717915966fbf31695858e07f874f6f12386eb"
 }

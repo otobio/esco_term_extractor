@@ -69,7 +69,7 @@ const RO = {
         chiajna: 'ilfov',
         'popesti leordeni': 'ilfov',
     },
-    exonyms: { bucharest: 'location:depth2:bucuresti' },
+    exonyms: { bucharest: 'location:depth2:bucharest_bucuresti' },
     specificityTemplates: [TEMPLATE_CITY_COUNTRY],
     stopNames: [
         'centru',
@@ -150,9 +150,11 @@ const RO = {
         'victoria',
         'libertatii',
     ],
-    subdivisions: [{ re: /\bsector\s*([1-6])\b/gi, parentKey: 'location:depth2:bucuresti' }],
 };
 // --------------------------------------------------------------------------- HU
+const ROMAN_1_23 = '(?=[IVX])(?:XX(?:I{1,3})?|X?(?:IX|IV|V?I{0,3}))';
+const ARABIC_1_23 = '(?:[1-9]|1\\d|2[0-3])';
+export const DISTRICT_ORDINAL = `(?:${ROMAN_1_23}|${ARABIC_1_23})`;
 const HU = {
     language: 'hu',
     tierCues: [
@@ -160,26 +162,29 @@ const HU = {
         { depth: 2, words: ['varos', 'varosban', 'varosa', 'kozseg', 'kozsegben', 'telepules'] },
     ],
     majorCities: {
-        budapest: 'fovaros',
+        budapest: 'budapest',
         debrecen: 'hajdu_bihar',
-        szeged: 'csongrad_csanad',
-        miskolc: 'borsod_abauj_zemplen',
-        pecs: 'baranya',
-        gyor: 'gyor_moson_sopron',
+        szeged: 'csongrad_megye',
+        miskolc: 'borsod_abauj_zemplen_county',
+        pecs: 'baranya_county',
+        gyor: 'gyor_moson_sopron_megye',
         nyiregyhaza: 'szabolcs_szatmar_bereg',
-        kecskemet: 'bacs_kiskun',
-        szekesfehervar: 'fejer',
-        szombathely: 'vas',
+        kecskemet: 'bacs_kiskun_county',
+        szekesfehervar: 'fejer_megye',
+        szombathely: 'vas_megye',
         szolnok: 'jasz_nagykun_szolnok',
         tatabanya: 'komarom_esztergom',
-        kaposvar: 'somogy',
-        bekescsaba: 'bekes',
-        veszprem: 'veszprem',
-        zalaegerszeg: 'zala',
-        eger: 'heves',
-        szekszard: 'tolna',
-        salgotarjan: 'nograd',
+        kaposvar: 'somogy_megye',
+        bekescsaba: 'bekes_county',
+        veszprem: 'veszprem_megye',
+        zalaegerszeg: 'zala_megye',
+        eger: 'heves_megye',
+        szekszard: 'tolna_megye',
+        salgotarjan: 'nograd_megye',
     },
+    subdivisions: [
+        { re: new RegExp(`^${DISTRICT_ORDINAL}\\.\\s*ker[uü]let\\b`, 'gi'), parentKey: 'location:depth2:budapest_budapest' },
+    ],
     stopNames: [
         'uj',
         'nagy',
@@ -211,8 +216,6 @@ const HU = {
         'megye',
         'kerulet',
     ],
-    // "III. kerület" / "kerület" (Budapest districts).
-    subdivisions: [{ re: /\bker[uü]let\b/gi, parentKey: 'location:depth2:fovaros' }],
 };
 // --------------------------------------------------------------------------- ET
 const ET = {
@@ -224,15 +227,15 @@ const ET = {
     // Tallinn is stored bare; the other seats are stored as "<City> linn" depth-2
     // municipalities (already trusted containers), so their bare seat name is exposed
     // as an exonym rather than a (dead) major-city promotion.
-    majorCities: { tallinn: 'harju_maakond' },
+    majorCities: { tallinn: 'harjumaa' },
     exonyms: {
-        tartu: 'location:depth2:tartu_linn_tartu_maakond',
-        narva: 'location:depth2:narva_linn_ida_viru_maakond',
-        parnu: 'location:depth2:parnu_linn_parnu_maakond',
-        viljandi: 'location:depth2:viljandi_linn_viljandi_maakond',
-        voru: 'location:depth2:voru_linn_voru_maakond',
-        'kohtla jarve': 'location:depth2:kohtla_jarve_linn_ida_viru_maakond',
-        rakvere: 'location:depth2:rakvere_linn_laane_viru_maakond',
+        tartu: 'location:depth2:tartu_tartumaa',
+        narva: 'location:depth2:narva_ida_virumaa',
+        parnu: 'location:depth2:parnu_parnumaa',
+        viljandi: 'location:depth2:viljandi_viljandimaa',
+        voru: 'location:depth2:voru_vorumaa',
+        'kohtla jarve': 'location:depth2:kohtla_jarve_ida_virumaa',
+        rakvere: 'location:depth2:rakvere_laane_virumaa',
     },
     stopNames: [
         'uus',
@@ -270,12 +273,12 @@ const NG = {
     language: 'ng',
     tierCues: [{ depth: 1, words: ['state'] }],
     majorCities: {
-        ikeja: 'lagos',
+        ikeja: 'lagos_state',
         abuja: 'federal_capital_territory',
-        'port harcourt': 'rivers',
-        uyo: 'akwa_ibom',
-        maiduguri: 'borno',
-        numan: 'adamawa',
+        'port harcourt': 'rivers_state',
+        uyo: 'akwa_ibom_state',
+        maiduguri: 'borno_state',
+        numan: 'adamawa_state',
     },
     stopNames: ['delta', 'plateau', 'niger'],
 };
