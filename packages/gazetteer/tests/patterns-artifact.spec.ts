@@ -17,10 +17,12 @@ describe('committed .gzb honours intended aliases', () => {
     expect(resolver).toBeDefined();
   });
 
-  describe.each(LOCALE_PATTERNS.map((l) => [l.language, l] as const))('%s', (language, locale) => {
-    it.each(Object.entries(locale.exonyms ?? {}))('exonym %s resolves to %s', (exonym, key) => {
-      expect(keysOf(exonym, language)).toContain(key);
-    });
+  const exonymCases = LOCALE_PATTERNS.flatMap((l) =>
+    Object.entries(l.exonyms ?? {}).map(([exonym, key]) => [l.language, exonym, key] as const),
+  );
+
+  it.each(exonymCases)('%s: exonym %s resolves to %s', (language, exonym, key) => {
+    expect(keysOf(exonym, language)).toContain(key);
   });
 
   it('hu: district identifier and főváros resolve to Budapest', () => {
