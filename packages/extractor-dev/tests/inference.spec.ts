@@ -37,6 +37,10 @@ const qKeys = (
   options?: Parameters<typeof inferQualifications>[2],
 ) => inferQualifications(C(t), languages, options).map((x) => x.canonicalKey);
 
+const eduKey = (slug: string) => `qualification:education_requirement:${slug}`;
+const edu = (t: string, languages?: Parameters<typeof inferQualifications>[1], titleMode = false) =>
+  qKeys(t, languages, { titleMode }).filter((k) => k.includes(':education_requirement:'));
+
 const HU_BENEFITS_PENDING = [
   { phrase: 'Céges üdülés, üdültetés', locale: 'hu', seenCount: 1 },
   { phrase: 'Lakhatási támogatás', locale: 'hu', seenCount: 1 },
@@ -504,21 +508,21 @@ describe('level inference', () => {
 
 describe('qualification inference', () => {
   it('standardizes the education ladder onto the newer generic degree keys', () => {
-    expect(qKeys('Általános iskola')).toContain('qualification:education_requirement:school_level_degree');
-    expect(qKeys('Középiskola')).toContain('qualification:education_requirement:school_level_degree');
+    expect(qKeys('Általános iskola')).toContain('qualification:education_requirement:primary_education');
+    expect(qKeys('Középiskola')).toContain('qualification:education_requirement:secondary_education');
     expect(qKeys('Szakiskola / szakmunkás képző')).toContain(
-      'qualification:education_requirement:short_cycle_tertiary_degree',
+      'qualification:education_requirement:post_secondary_non_tertiary_education',
     );
     expect(qKeys('Felsőoktatási szakképzés')).toContain(
-      'qualification:education_requirement:short_cycle_tertiary_degree',
+      'qualification:education_requirement:short_cycle_tertiary_education',
     );
     expect(qKeys('Főiskola')).toContain('qualification:education_requirement:1c_degree');
     expect(qKeys('Egyetem')).toContain('qualification:education_requirement:1c_degree');
   });
 
   it('keeps the broader education aliases on the same canonical ladder', () => {
-    expect(qKeys('high school diploma')).toContain('qualification:education_requirement:school_level_degree');
-    expect(qKeys('vocational diploma')).toContain('qualification:education_requirement:short_cycle_tertiary_degree');
+    expect(qKeys('high school diploma')).toContain('qualification:education_requirement:secondary_education');
+    expect(qKeys('vocational diploma')).toContain('qualification:education_requirement:short_cycle_tertiary_education');
     expect(qKeys('bachelor degree')).toContain('qualification:education_requirement:1c_degree');
     expect(qKeys('master degree')).toContain('qualification:education_requirement:2c_degree');
     expect(qKeys('graduate degree')).toContain('qualification:education_requirement:2c_degree');
@@ -529,36 +533,103 @@ describe('qualification inference', () => {
     );
     expect(qKeys('Degree', undefined, { titleMode: true })).toContain('qualification:education_requirement:1c_degree');
     expect(qKeys('Diploma', undefined, { titleMode: true })).toContain(
-      'qualification:education_requirement:short_cycle_tertiary_degree',
+      'qualification:education_requirement:short_cycle_tertiary_education',
     );
     expect(qKeys('Unskilled', undefined, { titleMode: true })).toContain(
-      'qualification:education_requirement:school_level_degree',
+      'qualification:education_requirement:secondary_education',
     );
     expect(qKeys('Student', undefined, { titleMode: true })).toContain(
-      'qualification:education_requirement:school_level_degree',
+      'qualification:education_requirement:secondary_education',
     );
     expect(qKeys('Qualified', undefined, { titleMode: true })).toContain(
-      'qualification:education_requirement:short_cycle_tertiary_degree',
+      'qualification:education_requirement:short_cycle_tertiary_education',
     );
     expect(qKeys('Graduate', undefined, { titleMode: true })).toContain(
       'qualification:education_requirement:1c_degree',
     );
     expect(qKeys('HND', undefined, { titleMode: true })).toContain(
-      'qualification:education_requirement:short_cycle_tertiary_degree',
+      'qualification:education_requirement:short_cycle_tertiary_education',
     );
     expect(qKeys('MBBS', undefined, { titleMode: true })).toContain('qualification:education_requirement:1c_degree');
     expect(qKeys('MPhil', undefined, { titleMode: true })).toContain('qualification:education_requirement:2c_degree');
     expect(qKeys('N.C.E', undefined, { titleMode: true })).toContain(
-      'qualification:education_requirement:short_cycle_tertiary_degree',
+      'qualification:education_requirement:short_cycle_tertiary_education',
     );
     expect(qKeys('OND', undefined, { titleMode: true })).toContain(
-      'qualification:education_requirement:short_cycle_tertiary_degree',
+      'qualification:education_requirement:short_cycle_tertiary_education',
     );
     expect(qKeys('Vocational', undefined, { titleMode: true })).toContain(
-      'qualification:education_requirement:short_cycle_tertiary_degree',
+      'qualification:education_requirement:short_cycle_tertiary_education',
     );
     expect(qKeys('PhD')).toContain('qualification:education_requirement:3c_degree');
     expect(qKeys('doctorate')).toContain('qualification:education_requirement:3c_degree');
+  });
+
+  it('resolves typed degrees to one level and demotes the bare degree word', () => {
+    expect(edu('Master of Science degree', undefined, true)).toEqual([eduKey('2c_degree')]);
+    expect(edu('Doctor of Philosophy degree', undefined, true)).toEqual([eduKey('3c_degree')]);
+    expect(edu('Bachelor of Science degree', undefined, true)).toEqual([eduKey('1c_degree')]);
+    expect(edu('Degree', undefined, true)).toEqual([eduKey('1c_degree')]);
+    expect(edu('Master of Science degree')).toEqual([eduKey('2c_degree')]);
+    expect(edu('Bachelor of Science degree')).toEqual([eduKey('1c_degree')]);
+    expect(edu('Master of Ceremonies', undefined, true)).toEqual([]);
+    expect(edu('Master of Ceremonies')).toEqual([]);
+    expect(edu('Doctor of the department', undefined, true)).toEqual([]);
+    expect(edu('no degree required', undefined, true)).toEqual([]);
+  });
+
+  it('maps primary, secondary and post-secondary non-tertiary education distinctly', () => {
+    expect(edu('primary school')).toEqual([eduKey('primary_education')]);
+    expect(edu('elementary school')).toEqual([eduKey('primary_education')]);
+    expect(edu('basic education')).toEqual([eduKey('primary_education')]);
+    expect(edu('secondary school')).toEqual([eduKey('secondary_education')]);
+    expect(edu('high school diploma')).toEqual([eduKey('secondary_education')]);
+    expect(edu('middle school')).toEqual([eduKey('secondary_education')]);
+    expect(edu('upper secondary education')).toEqual([eduKey('secondary_education')]);
+    expect(edu('post secondary non tertiary')).toEqual([eduKey('post_secondary_non_tertiary_education')]);
+    expect(edu('post-secondary certificate')).toEqual([eduKey('post_secondary_non_tertiary_education')]);
+    expect(edu('primary school teacher')).toEqual([]);
+    expect(edu('elementary school teacher')).toEqual([]);
+  });
+
+  it('maps primary-education surfaces of ro/et/lv/lt to primary_education', () => {
+    expect(edu('studii primare', ['ro'])).toEqual([eduKey('primary_education')]);
+    expect(edu('scoala generala', ['ro'])).toEqual([eduKey('primary_education')]);
+    expect(edu('põhiharidus', ['et'])).toEqual([eduKey('primary_education')]);
+    expect(edu('pamatizglītība', ['lv'])).toEqual([eduKey('primary_education')]);
+    expect(edu('pagrindinis išsilavinimas', ['lt'])).toEqual([eduKey('primary_education')]);
+    expect(edu('liceu', ['ro'])).toEqual([eduKey('secondary_education')]);
+    expect(edu('keskharidus', ['et'])).toEqual([eduKey('secondary_education')]);
+  });
+
+  it('maps Hungarian education surfaces onto exactly one ladder level', () => {
+    const hu: [string, string][] = [
+      ['Általános iskola', 'primary_education'],
+      ['Érettségi', 'secondary_education'],
+      ['érettségi', 'secondary_education'],
+      ['Középiskola', 'secondary_education'],
+      ['Gimnázium', 'secondary_education'],
+      ['középiskolai végzettség', 'secondary_education'],
+      ['Szakmunkás bizonyítvány', 'post_secondary_non_tertiary_education'],
+      ['Szakiskola', 'post_secondary_non_tertiary_education'],
+      ['Szakmunkás képző', 'post_secondary_non_tertiary_education'],
+      ['Szakképesítés', 'post_secondary_non_tertiary_education'],
+      ['Szakképzés', 'post_secondary_non_tertiary_education'],
+      ['Felsőfokú szakképzés', 'short_cycle_tertiary_education'],
+      ['Felsőoktatási szakképzés', 'short_cycle_tertiary_education'],
+      ['Főiskola', '1c_degree'],
+      ['Egyetem', '1c_degree'],
+      ['Alapdiploma', '1c_degree'],
+      ['BSc', '1c_degree'],
+      ['MSc', '2c_degree'],
+      ['Mesterdiploma', '2c_degree'],
+      ['Mesterképzés', '2c_degree'],
+      ['PhD', '3c_degree'],
+      ['Doktori', '3c_degree'],
+    ];
+    for (const [text, slug] of hu) {
+      expect(edu(text, ['hu']), text).toEqual([eduKey(slug)]);
+    }
   });
 
   it('respects locale-scoped education idioms when a language is known', () => {
@@ -572,16 +643,16 @@ describe('qualification inference', () => {
     expect(qKeys('Doctorat', ['ro'])).toContain('qualification:education_requirement:3c_degree');
     expect(qKeys('Masterat', ['ro'])).toContain('qualification:education_requirement:2c_degree');
     expect(qKeys('Facultate', ['ro'])).toContain('qualification:education_requirement:1c_degree');
-    expect(qKeys('Colegiu', ['ro'])).toContain('qualification:education_requirement:short_cycle_tertiary_degree');
-    expect(qKeys('Calificat', ['ro'])).toContain('qualification:education_requirement:short_cycle_tertiary_degree');
+    expect(qKeys('Colegiu', ['ro'])).toContain('qualification:education_requirement:short_cycle_tertiary_education');
+    expect(qKeys('Calificat', ['ro'])).toContain('qualification:education_requirement:short_cycle_tertiary_education');
     expect(qKeys('Studii postliceale', ['ro'])).toContain(
-      'qualification:education_requirement:short_cycle_tertiary_degree',
+      'qualification:education_requirement:short_cycle_tertiary_education',
     );
-    expect(qKeys('Liceu', ['ro'])).toContain('qualification:education_requirement:school_level_degree');
+    expect(qKeys('Liceu', ['ro'])).toContain('qualification:education_requirement:secondary_education');
     expect(qKeys('Scoala profesionala', ['ro'])).toContain(
-      'qualification:education_requirement:short_cycle_tertiary_degree',
+      'qualification:education_requirement:short_cycle_tertiary_education',
     );
-    expect(qKeys('Scoala generala', ['ro'])).toContain('qualification:education_requirement:school_level_degree');
+    expect(qKeys('Scoala generala', ['ro'])).toContain('qualification:education_requirement:primary_education');
   });
 });
 

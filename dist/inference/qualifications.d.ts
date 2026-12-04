@@ -16,8 +16,11 @@
  * authorizations) stay on the hybrid semantic+lexical path; these two subtypes are
  * suppressed there and produced only here. Education terms are standardized onto a
  * shorter ladder with global/common forms plus per-locale idioms:
- * school_level_degree, short_cycle_tertiary_degree, 1c_degree, 2c_degree, and
- * 3c_degree.
+ * primary_education, secondary_education (ISCED 2-3),
+ * post_secondary_non_tertiary_education, short_cycle_tertiary_education,
+ * 1c_degree, 2c_degree, and 3c_degree. Education keys outside that ladder that a
+ * stale lexical/OpenSearch artifact may still serve are reported by
+ * {@link isRetiredEducationKey} so the finite matcher can drop them.
  *
  * Gender restriction is captured only when the ad explicitly limits the role to
  * one gender ("female only", "doar bărbați") — the neutral "(m/f)"/"(m/w/d)"
@@ -31,6 +34,7 @@ import type { Clause } from '../tokenizer.js';
 import type { SupportedLanguage } from '../types.js';
 import { type FiniteInferOptions, type InferredTerm } from './shared.js';
 export declare function qualificationCanonicalKeys(): string[];
+export declare function isRetiredEducationKey(key: string): boolean;
 export type QualificationSubField = 'license' | 'language_requirement' | 'education_requirement' | 'gender_requirement' | 'certificate';
 export declare function qualificationValuesBySubField(): Record<QualificationSubField, readonly string[]>;
 export declare function inferQualifications(clauses: Clause[], languages?: SupportedLanguage[], options?: FiniteInferOptions): InferredTerm[];

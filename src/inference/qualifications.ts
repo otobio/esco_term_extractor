@@ -16,8 +16,11 @@
  * authorizations) stay on the hybrid semantic+lexical path; these two subtypes are
  * suppressed there and produced only here. Education terms are standardized onto a
  * shorter ladder with global/common forms plus per-locale idioms:
- * school_level_degree, short_cycle_tertiary_degree, 1c_degree, 2c_degree, and
- * 3c_degree.
+ * primary_education, secondary_education (ISCED 2-3),
+ * post_secondary_non_tertiary_education, short_cycle_tertiary_education,
+ * 1c_degree, 2c_degree, and 3c_degree. Education keys outside that ladder that a
+ * stale lexical/OpenSearch artifact may still serve are reported by
+ * {@link isRetiredEducationKey} so the finite matcher can drop them.
  *
  * Gender restriction is captured only when the ad explicitly limits the role to
  * one gender ("female only", "doar bărbați") — the neutral "(m/f)"/"(m/w/d)"
@@ -32,6 +35,7 @@ import { isNegated } from '../negation.js';
 import type { Clause } from '../tokenizer.js';
 import type { SupportedLanguage } from '../types.js';
 import {
+  type Add,
   applyIdioms,
   collector,
   type FiniteInferOptions,
@@ -370,27 +374,38 @@ const LANG_NAMES: [RegExp, string, boolean?][] = LANGUAGE_REQUIREMENT_RULES.map(
 
 const STRUCTURED_EDUCATION_LABELS: IdiomRule[] = [
   { key: 'qualification:education_requirement:2c_degree', score: 0.85, re: /\bmasters? degree\b/ },
-  { key: 'qualification:education_requirement:1c_degree', score: 0.85, re: /\bdegree\b/ },
-  { key: 'qualification:education_requirement:short_cycle_tertiary_degree', score: 0.85, re: /\bdiploma\b/ },
+  { key: 'qualification:education_requirement:short_cycle_tertiary_education', score: 0.85, re: /\bdiploma\b/ },
   {
-    key: 'qualification:education_requirement:school_level_degree',
+    key: 'qualification:education_requirement:secondary_education',
     score: 0.85,
     re: /\bhigh school(?:\s+s\s+s\s+c\s+e)?\b/,
   },
-  { key: 'qualification:education_requirement:school_level_degree', score: 0.85, re: /\bunskilled\b/ },
-  { key: 'qualification:education_requirement:school_level_degree', score: 0.85, re: /\bstudent\b/ },
-  { key: 'qualification:education_requirement:short_cycle_tertiary_degree', score: 0.85, re: /\bqualified\b/ },
+  { key: 'qualification:education_requirement:secondary_education', score: 0.85, re: /\bunskilled\b/ },
+  { key: 'qualification:education_requirement:secondary_education', score: 0.85, re: /\bstudent\b/ },
+  { key: 'qualification:education_requirement:short_cycle_tertiary_education', score: 0.85, re: /\bqualified\b/ },
   { key: 'qualification:education_requirement:1c_degree', score: 0.85, re: /\bgraduate\b/ },
-  { key: 'qualification:education_requirement:short_cycle_tertiary_degree', score: 0.85, re: /\bhnd\b/ },
+  { key: 'qualification:education_requirement:short_cycle_tertiary_education', score: 0.85, re: /\bhnd\b/ },
   { key: 'qualification:education_requirement:2c_degree', score: 0.85, re: /\bmba\b/ },
   { key: 'qualification:education_requirement:2c_degree', score: 0.85, re: /\bmsc\b/ },
   { key: 'qualification:education_requirement:1c_degree', score: 0.85, re: /\bmbbs\b/ },
   { key: 'qualification:education_requirement:2c_degree', score: 0.85, re: /\bmphil\b/ },
   { key: 'qualification:education_requirement:3c_degree', score: 0.85, re: /\bphd\b/ },
-  { key: 'qualification:education_requirement:short_cycle_tertiary_degree', score: 0.85, re: /\bn\s*c\s*e\b/ },
-  { key: 'qualification:education_requirement:short_cycle_tertiary_degree', score: 0.85, re: /\bond\b/ },
-  { key: 'qualification:education_requirement:short_cycle_tertiary_degree', score: 0.85, re: /\bvocational\b/ },
+  { key: 'qualification:education_requirement:short_cycle_tertiary_education', score: 0.85, re: /\bn\s*c\s*e\b/ },
+  { key: 'qualification:education_requirement:short_cycle_tertiary_education', score: 0.85, re: /\bond\b/ },
+  { key: 'qualification:education_requirement:short_cycle_tertiary_education', score: 0.85, re: /\bvocational\b/ },
 ];
+
+const BARE_DEGREE_RULE: IdiomRule = {
+  key: 'qualification:education_requirement:1c_degree',
+  score: 0.85,
+  re: /\bdegree\b/,
+};
+
+const DEGREE_KEYS: ReadonlySet<string> = new Set([
+  'qualification:education_requirement:1c_degree',
+  'qualification:education_requirement:2c_degree',
+  'qualification:education_requirement:3c_degree',
+]);
 
 const LANG_CTX: string[][] = [
   [
@@ -428,24 +443,34 @@ const QUALIFICATION_LOCALES: readonly QualificationLocale[] = ['en', 'ro', 'hu',
 
 const EN_EDUCATION: IdiomRule[] = [
   {
-    key: 'qualification:education_requirement:school_level_degree',
+    key: 'qualification:education_requirement:primary_education',
     score: 0.85,
-    re: /\b(primary school|elementary school|general school|school level degree|school level qualification|basic education|general education|secondary school|secondary school diploma|high school|middle school)\b/,
+    re: /\b(primary school|elementary school|general school|primary education|elementary education|basic education)\b(?!\s+teachers?)/,
   },
   {
-    key: 'qualification:education_requirement:short_cycle_tertiary_degree',
+    key: 'qualification:education_requirement:secondary_education',
+    score: 0.85,
+    re: /\b(school level degree|school level qualification|general education|(?<!post[\s-])secondary education|secondary school|secondary school diploma|high school|middle school)\b/,
+  },
+  {
+    key: 'qualification:education_requirement:post_secondary_non_tertiary_education',
+    score: 0.85,
+    re: /\bpost[\s-]secondary[\s-](?:non[\s-]tertiary|certificate|diploma|vocational)\b/,
+  },
+  {
+    key: 'qualification:education_requirement:short_cycle_tertiary_education',
     score: 0.85,
     re: /\b(short cycle tertiary degree|short cycle tertiary education|short cycle tertiary|higher vocational education|higher vocational training|higher education vocational training|vocational diploma)\b/,
   },
   {
     key: 'qualification:education_requirement:1c_degree',
     score: 0.85,
-    re: /\b(1c degree|first degree|first cycle degree|bachelor'?s? degree|undergraduate degree|college degree|university degree)\b/,
+    re: /\b(1c degree|first degree|first cycle degree|bachelor'?s? degree|bachelor'?s? of (?:science|arts|engineering|business administration|laws|education|fine arts|technology|commerce)|bsc|beng|llb|undergraduate degree|college degree|university degree)\b/,
   },
   {
     key: 'qualification:education_requirement:2c_degree',
     score: 0.85,
-    re: /\b(2c degree|master'?s? degree|master degree|graduate degree|postgraduate degree|master diploma|master level|mba|msc)\b/,
+    re: /\b(2c degree|master'?s? degree|master degree|master'?s? of (?:science|arts|engineering|business administration|laws|education|fine arts|research|public health|technology)|graduate degree|postgraduate degree|master diploma|master level|mba|msc)\b/,
   },
   {
     key: 'qualification:education_requirement:3c_degree',
@@ -456,12 +481,17 @@ const EN_EDUCATION: IdiomRule[] = [
 
 const RO_EDUCATION: IdiomRule[] = [
   {
-    key: 'qualification:education_requirement:school_level_degree',
+    key: 'qualification:education_requirement:primary_education',
     score: 0.85,
-    re: /\b(diploma de bacalaureat|liceu|liceu absolvit|studii medii|studii primare|studii gimnaziale|studii liceale|gimnazial|scoala generala)\b/,
+    re: /\b(studii primare|scoala generala)\b/,
   },
   {
-    key: 'qualification:education_requirement:short_cycle_tertiary_degree',
+    key: 'qualification:education_requirement:secondary_education',
+    score: 0.85,
+    re: /\b(diploma de bacalaureat|liceu|liceu absolvit|studii medii|studii gimnaziale|studii liceale|gimnazial)\b/,
+  },
+  {
+    key: 'qualification:education_requirement:short_cycle_tertiary_education',
     score: 0.85,
     re: /\b(diploma profesionala|studii profesionale|scoala profesionala)\b/,
   },
@@ -479,50 +509,72 @@ const RO_EDUCATION: IdiomRule[] = [
   { key: 'qualification:education_requirement:3c_degree', score: 0.85, re: /\bdoctorat\b/ },
   { key: 'qualification:education_requirement:2c_degree', score: 0.85, re: /\bmasterat\b/ },
   { key: 'qualification:education_requirement:1c_degree', score: 0.85, re: /\bfacultate\b/ },
-  { key: 'qualification:education_requirement:short_cycle_tertiary_degree', score: 0.85, re: /\bcolegiu\b/ },
-  { key: 'qualification:education_requirement:short_cycle_tertiary_degree', score: 0.85, re: /\bstudii postliceale\b/ },
-  { key: 'qualification:education_requirement:short_cycle_tertiary_degree', score: 0.85, re: /\bcalificat\b/ },
-  { key: 'qualification:education_requirement:school_level_degree', score: 0.85, re: /\bliceu\b/ },
+  { key: 'qualification:education_requirement:short_cycle_tertiary_education', score: 0.85, re: /\bcolegiu\b/ },
   {
-    key: 'qualification:education_requirement:short_cycle_tertiary_degree',
+    key: 'qualification:education_requirement:short_cycle_tertiary_education',
+    score: 0.85,
+    re: /\bstudii postliceale\b/,
+  },
+  { key: 'qualification:education_requirement:short_cycle_tertiary_education', score: 0.85, re: /\bcalificat\b/ },
+  { key: 'qualification:education_requirement:secondary_education', score: 0.85, re: /\bliceu\b/ },
+  {
+    key: 'qualification:education_requirement:short_cycle_tertiary_education',
     score: 0.85,
     re: /\bscoala profesionala\b/,
   },
-  { key: 'qualification:education_requirement:school_level_degree', score: 0.85, re: /\bscoala generala\b/ },
 ];
 
 const HU_EDUCATION: IdiomRule[] = [
   {
-    key: 'qualification:education_requirement:school_level_degree',
+    key: 'qualification:education_requirement:primary_education',
     score: 0.85,
-    re: /\b(altalanos iskola|gimnazium|kozepiskola|erettsegi|kozepiskolai vegzettseg)\b/,
+    re: /\baltalanos iskola\b/,
   },
   {
-    key: 'qualification:education_requirement:short_cycle_tertiary_degree',
+    key: 'qualification:education_requirement:secondary_education',
     score: 0.85,
-    re: /\b(szakkepzes|szakmai vegzettseg|szakkepesites|szakiskolai vegzettseg|szakiskola|szakmunkas kepzo|felsooktatasi szakkepzes)\b/,
+    re: /\b(gimnazium|kozepiskola|erettsegi|kozepiskolai vegzettseg)\b/,
+  },
+  {
+    key: 'qualification:education_requirement:post_secondary_non_tertiary_education',
+    score: 0.85,
+    re: /\b(szakmunkas bizonyitvany|szakmunkas kepzo|szakiskola|szakiskolai vegzettseg|szakmai vegzettseg|szakkepesites|(?<!felsofoku )(?<!felsooktatasi )szakkepzes)\b/,
+  },
+  {
+    key: 'qualification:education_requirement:short_cycle_tertiary_education',
+    score: 0.85,
+    re: /\b(felsofoku szakkepzes|felsooktatasi szakkepzes)\b/,
   },
   {
     key: 'qualification:education_requirement:1c_degree',
     score: 0.85,
-    re: /\b(foiskola|egyetem|alapdiploma|foiskolai diploma|egyetemi diploma)\b/,
+    re: /\b(foiskola|egyetem|alapdiploma|foiskolai diploma|egyetemi diploma|bsc)\b/,
   },
   {
     key: 'qualification:education_requirement:2c_degree',
     score: 0.85,
-    re: /\b(mesterkepzes|mesterfokozat|mester diploma)\b/,
+    re: /\b(mesterkepzes|mesterfokozat|mester diploma|mesterdiploma|msc)\b/,
   },
-  { key: 'qualification:education_requirement:3c_degree', score: 0.85, re: /\b(doktori|doktori iskola)\b/ },
+  {
+    key: 'qualification:education_requirement:3c_degree',
+    score: 0.85,
+    re: /\b(doktori|doktori iskola|phd)\b/,
+  },
 ];
 
 const ET_EDUCATION: IdiomRule[] = [
   {
-    key: 'qualification:education_requirement:school_level_degree',
+    key: 'qualification:education_requirement:primary_education',
     score: 0.85,
-    re: /\b(pohiharidus|keskharidus|keskkooli diplom|keskkool)\b/,
+    re: /\b(pohiharidus)\b/,
   },
   {
-    key: 'qualification:education_requirement:short_cycle_tertiary_degree',
+    key: 'qualification:education_requirement:secondary_education',
+    score: 0.85,
+    re: /\b(keskharidus|keskkooli diplom|keskkool)\b/,
+  },
+  {
+    key: 'qualification:education_requirement:short_cycle_tertiary_education',
     score: 0.85,
     re: /\b(kutseharidus|kutsetunnistus|kutsekool|rakenduskorgharidus|kutseharidus ylemine aste|rakenduslik korgharidus)\b/,
   },
@@ -533,12 +585,17 @@ const ET_EDUCATION: IdiomRule[] = [
 
 const LV_EDUCATION: IdiomRule[] = [
   {
-    key: 'qualification:education_requirement:school_level_degree',
+    key: 'qualification:education_requirement:primary_education',
     score: 0.85,
-    re: /\b(pamatizglitiba|videja izglitiba|vidusskola|vidusskolas izglitiba)\b/,
+    re: /\b(pamatizglitiba)\b/,
   },
   {
-    key: 'qualification:education_requirement:short_cycle_tertiary_degree',
+    key: 'qualification:education_requirement:secondary_education',
+    score: 0.85,
+    re: /\b(videja izglitiba|vidusskola|vidusskolas izglitiba)\b/,
+  },
+  {
+    key: 'qualification:education_requirement:short_cycle_tertiary_education',
     score: 0.85,
     re: /\b(profesionala izglitiba|videja profesionala izglitiba|arodizglitiba|koledza|koledzas izglitiba)\b/,
   },
@@ -553,12 +610,17 @@ const LV_EDUCATION: IdiomRule[] = [
 
 const LT_EDUCATION: IdiomRule[] = [
   {
-    key: 'qualification:education_requirement:school_level_degree',
+    key: 'qualification:education_requirement:primary_education',
     score: 0.85,
-    re: /\b(pagrindinis issilavinimas|vidurinis issilavinimas|vidurine mokykla)\b/,
+    re: /\b(pagrindinis issilavinimas)\b/,
   },
   {
-    key: 'qualification:education_requirement:short_cycle_tertiary_degree',
+    key: 'qualification:education_requirement:secondary_education',
+    score: 0.85,
+    re: /\b(vidurinis issilavinimas|vidurine mokykla)\b/,
+  },
+  {
+    key: 'qualification:education_requirement:short_cycle_tertiary_education',
     score: 0.85,
     re: /\b(profesinis issilavinimas|aukstesnysis issilavinimas|profesine mokykla|kolegij[a-z]*)\b/,
   },
@@ -650,6 +712,16 @@ export function qualificationCanonicalKeys(): string[] {
   return [...keys];
 }
 
+const EDUCATION_KEY_PREFIX = 'qualification:education_requirement:';
+
+const CURRENT_EDUCATION_KEYS: ReadonlySet<string> = new Set(
+  qualificationCanonicalKeys().filter((key) => key.startsWith(EDUCATION_KEY_PREFIX)),
+);
+
+export function isRetiredEducationKey(key: string): boolean {
+  return key.startsWith(EDUCATION_KEY_PREFIX) && !CURRENT_EDUCATION_KEYS.has(key);
+}
+
 export type QualificationSubField =
   | 'license'
   | 'language_requirement'
@@ -731,12 +803,20 @@ export function inferQualifications(
       }
     }
 
-    if (options?.titleMode) applyIdioms(loose, c.text, STRUCTURED_EDUCATION_LABELS, add);
+    let clauseHasDegree = false;
+    const addEducation: Add = (key, score, evidence) => {
+      if (DEGREE_KEYS.has(key)) clauseHasDegree = true;
+      add(key, score, evidence);
+    };
+
+    if (options?.titleMode) applyIdioms(loose, c.text, STRUCTURED_EDUCATION_LABELS, addEducation);
 
     if (allowedLocales.length > 0) {
       applyIdioms(loose, c.text, GLOBAL_RULES, add);
-      for (const locale of allowedLocales) applyIdioms(loose, c.text, EDUCATION_RULES[locale], add);
+      for (const locale of allowedLocales) applyIdioms(loose, c.text, EDUCATION_RULES[locale], addEducation);
     }
+
+    if (options?.titleMode && !clauseHasDegree) applyIdioms(loose, c.text, [BARE_DEGREE_RULE], add);
   }
 
   return terms();

@@ -115,6 +115,34 @@ describe('finalizeFinite — unions OS resolution with rule inference for finite
   });
 });
 
+describe('finalizeFinite — retired education keys', () => {
+  const stale = (key: string, span: string): ResolvedTerm => ({
+    key,
+    name: key,
+    score: 1,
+    lang: 'hu',
+    status: 'resolved',
+    span,
+  });
+
+  it('drops education_requirement keys outside the current ladder and keeps the rule-inferred level', () => {
+    const os = [
+      stale('qualification:education_requirement:high_school_diploma', 'érettségi'),
+      stale('qualification:education_requirement:vocational_diploma', 'érettségi'),
+    ];
+    const keys = finalizeFinite('qualifications', os, C('érettségi'), { locale: 'hu', titleMode: true }).map(
+      (t) => t.key,
+    );
+    expect(keys).toEqual(['qualification:education_requirement:secondary_education']);
+  });
+
+  it('keeps non-education qualification keys from the lexical or OS side', () => {
+    const os = [stale('qualification:certificate:forklift_certificate', 'forklift certificate')];
+    const keys = finalizeFinite('qualifications', os, C('forklift certificate'), { locale: 'en' }).map((t) => t.key);
+    expect(keys).toContain('qualification:certificate:forklift_certificate');
+  });
+});
+
 describe('facets.ts buildLookup — locale-scoped registration', () => {
   it('resolves a RO facet surface that normalizes identically to an EN surface, without either shadowing the other', () => {
     const roKeys = inferSector(C('IT / Telecom'), ['ro']).map((x) => x.canonicalKey);

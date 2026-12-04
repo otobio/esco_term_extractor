@@ -45,6 +45,7 @@
  * key only inference found is added fresh as a resolved term.
  */
 import { finiteInferenceLanguages, inferFiniteBucket } from '../inference/index.js';
+import { isRetiredEducationKey } from '../inference/qualifications.js';
 import { numberVariants } from './morphology.js';
 import { strategyForBucket } from './resolve.js';
 import { foldSurface } from './strategy.js';
@@ -126,12 +127,13 @@ export function osFinalize(bucket, results, ctx, strategy = strategyForBucket(bu
     return [...byKey.values()].sort(rank).map(({ grounded, pref, ...t }) => t);
 }
 export function finalizeFinite(bucket, os, clauses, ctx) {
+    const current = bucket === 'qualifications' ? os.filter((t) => !isRetiredEducationKey(t.key)) : os;
     const inferred = inferFiniteBucket(bucket, clauses, finiteInferenceLanguages(ctx.locale), {
         titleMode: ctx.titleMode,
     });
     if (!inferred.length)
-        return os;
-    const byKey = new Map(os.map((t) => [t.key, t]));
+        return current;
+    const byKey = new Map(current.map((t) => [t.key, t]));
     for (const it of inferred) {
         const prev = byKey.get(it.canonicalKey);
         if (prev) {

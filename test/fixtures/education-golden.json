@@ -1,0 +1,1482 @@
+[
+  {
+    "text": "primary school",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:primary_education"
+    ]
+  },
+  {
+    "text": "elementary school",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:primary_education"
+    ]
+  },
+  {
+    "text": "general school",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:primary_education"
+    ]
+  },
+  {
+    "text": "school level degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "school level qualification",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "basic education",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:primary_education"
+    ]
+  },
+  {
+    "text": "general education",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "secondary school",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "secondary school diploma",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "high school",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "middle school",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "short cycle tertiary degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "short cycle tertiary education",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "higher vocational education",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "higher vocational training",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "higher education vocational training",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "vocational diploma",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "1c degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "first degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "first cycle degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "bachelor's degree",
+    "languages": [
+      "en"
+    ],
+    "keys": []
+  },
+  {
+    "text": "bachelor degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "undergraduate degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "college degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "university degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "2c degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "master's degree",
+    "languages": [
+      "en"
+    ],
+    "keys": []
+  },
+  {
+    "text": "master degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "graduate degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "postgraduate degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "master diploma",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "master level",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "MBA",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "MSc",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "3c degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "Ph.D.",
+    "languages": [
+      "en"
+    ],
+    "keys": []
+  },
+  {
+    "text": "PhD",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "doctorate",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "doctoral degree",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "doctoral",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "doctor of philosophy",
+    "languages": [
+      "en"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "diploma de bacalaureat",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "liceu",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "liceu absolvit",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "studii medii",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "studii primare",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:primary_education"
+    ]
+  },
+  {
+    "text": "studii gimnaziale",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "studii liceale",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "gimnazial",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "scoala generala",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:primary_education"
+    ]
+  },
+  {
+    "text": "diploma profesionala",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "studii profesionale",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "scoala profesionala",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "diploma de licenta",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "studii superioare",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "licenta",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "diploma de master",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "studii de master",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "diploma de doctorat",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "studii de doctorat",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "doctorat",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "masterat",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "facultate",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "colegiu",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "studii postliceale",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "calificat",
+    "languages": [
+      "ro"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "Általános iskola",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:primary_education"
+    ]
+  },
+  {
+    "text": "Gimnázium",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "Középiskola",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "Érettségi",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "középiskolai végzettség",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "Szakképzés",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:post_secondary_non_tertiary_education"
+    ]
+  },
+  {
+    "text": "Szakmai végzettség",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:post_secondary_non_tertiary_education"
+    ]
+  },
+  {
+    "text": "Szakképesítés",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:post_secondary_non_tertiary_education"
+    ]
+  },
+  {
+    "text": "Szakiskolai végzettség",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:post_secondary_non_tertiary_education"
+    ]
+  },
+  {
+    "text": "Szakiskola",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:post_secondary_non_tertiary_education"
+    ]
+  },
+  {
+    "text": "Szakmunkás képző",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:post_secondary_non_tertiary_education"
+    ]
+  },
+  {
+    "text": "Szakmunkás bizonyítvány",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:post_secondary_non_tertiary_education"
+    ]
+  },
+  {
+    "text": "Felsőoktatási szakképzés",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "Felsőfokú szakképzés",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "Főiskola",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "Egyetem",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "Alapdiploma",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "Főiskolai diploma",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "Egyetemi diploma",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "BSc",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "Mesterképzés",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "Mesterfokozat",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "Mester diploma",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "Mesterdiploma",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "MSc",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "Doktori",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "Doktori iskola",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "PhD",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "põhiharidus",
+    "languages": [
+      "et"
+    ],
+    "keys": [
+      "qualification:education_requirement:primary_education"
+    ]
+  },
+  {
+    "text": "keskharidus",
+    "languages": [
+      "et"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "keskkooli diplom",
+    "languages": [
+      "et"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "keskkool",
+    "languages": [
+      "et"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "kutseharidus",
+    "languages": [
+      "et"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "kutsetunnistus",
+    "languages": [
+      "et"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "kutsekool",
+    "languages": [
+      "et"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "rakenduskõrgharidus",
+    "languages": [
+      "et"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "bakalaureusekraad",
+    "languages": [
+      "et"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "magistrikraad",
+    "languages": [
+      "et"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "doktorikraad",
+    "languages": [
+      "et"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "pamatizglītība",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:primary_education"
+    ]
+  },
+  {
+    "text": "vidējā izglītība",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "vidusskola",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "vidusskolas izglītība",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "profesionālā izglītība",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "vidējā profesionālā izglītība",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "arodizglītība",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "koledža",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "bakalaura grāds",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "bakalaurs",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "augstākā izglītība",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "maģistra grāds",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "maģistrs",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "doktora grāds",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "doktorantūra",
+    "languages": [
+      "lv"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "pagrindinis išsilavinimas",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:primary_education"
+    ]
+  },
+  {
+    "text": "vidurinis išsilavinimas",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "vidurinė mokykla",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "profesinis išsilavinimas",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "aukštesnysis išsilavinimas",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "profesinė mokykla",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "kolegija",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "bakalauro laipsnis",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "bakalauras",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "aukštasis išsilavinimas",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "universitetinis išsilavinimas",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "magistro laipsnis",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "magistras",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "daktaro laipsnis",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "doktorantūra",
+    "languages": [
+      "lt"
+    ],
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "Masters Degree",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "Degree",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "Diploma",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "High School SSCE",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "Unskilled",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "Student",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "Qualified",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "Graduate",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "HND",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "MBA",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "MSc",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "MBBS",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "MPhil",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "PhD",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "NCE",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "OND",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "Vocational",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "Master of Science degree",
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "Bachelor of Science degree",
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "Doctor of Philosophy degree",
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "Master of Ceremonies",
+    "keys": []
+  },
+  {
+    "text": "Doctor of the department",
+    "keys": []
+  },
+  {
+    "text": "primary school teacher",
+    "keys": []
+  },
+  {
+    "text": "no degree required",
+    "keys": []
+  },
+  {
+    "text": "post secondary non tertiary",
+    "keys": [
+      "qualification:education_requirement:post_secondary_non_tertiary_education"
+    ]
+  },
+  {
+    "text": "post secondary certificate",
+    "keys": [
+      "qualification:education_requirement:post_secondary_non_tertiary_education"
+    ]
+  },
+  {
+    "text": "Master of Science degree",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:2c_degree"
+    ]
+  },
+  {
+    "text": "Bachelor of Science degree",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:1c_degree"
+    ]
+  },
+  {
+    "text": "Doctor of Philosophy degree",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:3c_degree"
+    ]
+  },
+  {
+    "text": "Master of Ceremonies",
+    "titleMode": true,
+    "keys": []
+  },
+  {
+    "text": "Doctor of the department",
+    "titleMode": true,
+    "keys": []
+  },
+  {
+    "text": "primary school teacher",
+    "titleMode": true,
+    "keys": []
+  },
+  {
+    "text": "no degree required",
+    "titleMode": true,
+    "keys": []
+  },
+  {
+    "text": "post secondary non tertiary",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:post_secondary_non_tertiary_education"
+    ]
+  },
+  {
+    "text": "post secondary certificate",
+    "titleMode": true,
+    "keys": [
+      "qualification:education_requirement:post_secondary_non_tertiary_education"
+    ]
+  },
+  {
+    "text": "Érettségi",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "érettségi",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  },
+  {
+    "text": "szakmunkás bizonyítvány",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:post_secondary_non_tertiary_education"
+    ]
+  },
+  {
+    "text": "felsőfokú szakképzés",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:short_cycle_tertiary_education"
+    ]
+  },
+  {
+    "text": "általános iskola",
+    "languages": [
+      "hu"
+    ],
+    "keys": [
+      "qualification:education_requirement:primary_education"
+    ]
+  },
+  {
+    "text": "érettségi",
+    "keys": [
+      "qualification:education_requirement:secondary_education"
+    ]
+  }
+]

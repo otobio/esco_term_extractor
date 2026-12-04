@@ -46,6 +46,7 @@
  */
 
 import { finiteInferenceLanguages, inferFiniteBucket } from '../inference/index.js';
+import { isRetiredEducationKey } from '../inference/qualifications.js';
 import type { Clause } from '../tokenizer.js';
 import type { BucketName } from '../types.js';
 import { numberVariants } from './morphology.js';
@@ -176,11 +177,12 @@ export function finalizeFinite(
   clauses: Clause[],
   ctx: FinalizeCtx,
 ): ResolvedTerm[] {
+  const current = bucket === 'qualifications' ? os.filter((t) => !isRetiredEducationKey(t.key)) : os;
   const inferred = inferFiniteBucket(bucket, clauses, finiteInferenceLanguages(ctx.locale), {
     titleMode: ctx.titleMode,
   });
-  if (!inferred.length) return os;
-  const byKey = new Map<string, ResolvedTerm>(os.map((t) => [t.key, t]));
+  if (!inferred.length) return current;
+  const byKey = new Map<string, ResolvedTerm>(current.map((t) => [t.key, t]));
   for (const it of inferred) {
     const prev = byKey.get(it.canonicalKey);
     if (prev) {
