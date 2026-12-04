@@ -1,27 +1,30 @@
 /**
- * Location patterns, organized per locale so every supported language contributes
- * its own data and adding a locale is a single self-contained block. The gazetteer
- * consumes the MERGED views (`MAJOR_CITIES`, `STOP_NAMES`, `SUBDIVISIONS`) because
- * a posting in one language may still name a place in another.
+ * Location runtime configuration, organized per locale so every supported language
+ * contributes its own data and adding a locale is a single self-contained block. The
+ * resolver consumes the MERGED views (`STOP_NAMES`, `SUBDIVISIONS`, `TIER_CUES`,
+ * `SPECIFICITY_TEMPLATES`) because a posting in one language may still name a place in
+ * another.
  *
- * The structural resolver logic (corroboration, admin-level, county-seat,
- * abstention, hierarchy) is language-agnostic; these lists only add per-locale
- * precision/recall and are the place to extend as coverage grows.
+ * Runtime contract: the shipped package is `data/gazetteer.gzb`, packed from the JSONL
+ * dataset. Production reads only the tables in this file; place names and aliases are
+ * dataset surfaces. A durable alias therefore belongs in `RECORD_ALIASES_BY_COUNTRY`
+ * (location-store.ts), applied by `build:dataset` before `pack`, and
+ * `tests/patterns-artifact.spec.ts` plus `tests/artifact-sync.spec.ts` enforce that the
+ * committed `.gzb` honours it. Legacy `GazetteerIndex` majorCities/exonyms are injected
+ * by tests, never defaulted from here.
  *
- * Only `subdivisions` runs against the production binary; `majorCities` and `exonyms`
- * are applied by the legacy `GazetteerIndex` alone. The HU `kerület` rule needs a district
- * identifier (Roman I–XXIII or dotted 1–23) at the start of the clause, so bare `kerület`
- * and "Miskolc 1. kerület" abstain; "Miskolc, 1. kerület" (comma-separated) is a known
- * ceiling. `splitLocationClauses` and the resolver keep `III.` attached to `kerület`.
- * `főváros` is a build-time Budapest alias in
- * `RECORD_ALIASES_BY_COUNTRY` (location-store.ts).
+ * The structural resolver logic (corroboration, admin-level, county-seat, abstention,
+ * hierarchy) is language-agnostic; these lists only add per-locale precision/recall.
+ *
+ * The HU `kerület` rule needs a district identifier (Roman I–XXIII or dotted 1–23) at the
+ * start of the clause, so bare `kerület` and "Miskolc 1. kerület" abstain; the
+ * comma-separated "Miskolc, 1. kerület" is a known ceiling. `splitLocationClauses` and the
+ * resolver keep `III.` attached to `kerület`. `főváros` is a Budapest alias in
+ * `RECORD_ALIASES_BY_COUNTRY`.
  */
 import type { SupportedLanguage } from './types.js';
 export interface LocalePatterns {
     language: SupportedLanguage;
-    /** normalized city name -> the slug of the parent subdivision it sits under
-     *  (matched against an ancestor's `location:<...>:<slug>`, e.g. its county/state). */
-    majorCities: Record<string, string>;
     /** common words that collide with place names (single-token free-text is dropped). */
     stopNames: string[];
     /** city subdivisions ("Sector 2", "kerület") -> the parent place they resolve to. */
@@ -29,10 +32,6 @@ export interface LocalePatterns {
         re: RegExp;
         parentKey: string;
     }[];
-    /** foreign / alternate-language names -> the canonical key they denote
-     *  ("bucharest" -> location:depth2:bucharest_bucuresti). Injected as extra exact surfaces so
-     *  an exonym resolves to the same place as its native name. */
-    exonyms?: Record<string, string>;
     /** Depth-shape rules this locale's listings commonly follow (see
      *  {@link SpecificityTemplate}); adding coverage for a new shape is a template
      *  reference here, not new resolver code. */
@@ -73,14 +72,11 @@ export interface SpecificityTemplate {
 export declare const TEMPLATE_CITY_COUNTRY: SpecificityTemplate;
 export declare const DISTRICT_ORDINAL = "(?:(?=[IVX])(?:XX(?:I{1,3})?|X?(?:IX|IV|V?I{0,3}))|(?:[1-9]|1\\d|2[0-3]))";
 export declare const LOCALE_PATTERNS: readonly LocalePatterns[];
-export declare const MAJOR_CITIES: ReadonlyMap<string, string>;
 export declare const STOP_NAMES: ReadonlySet<string>;
 export declare const SUBDIVISIONS: readonly {
     re: RegExp;
     parentKey: string;
 }[];
-/** normalized exonym -> canonical key (merged across locales). */
-export declare const EXONYMS: ReadonlyMap<string, string>;
 /** language -> normalized cue word -> admin depth it selects (per locale: the same
  *  word can name different tiers in different countries). */
 export declare const TIER_CUES: ReadonlyMap<SupportedLanguage, ReadonlyMap<string, number>>;

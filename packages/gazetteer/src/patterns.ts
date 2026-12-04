@@ -1,36 +1,35 @@
 /**
- * Location patterns, organized per locale so every supported language contributes
- * its own data and adding a locale is a single self-contained block. The gazetteer
- * consumes the MERGED views (`MAJOR_CITIES`, `STOP_NAMES`, `SUBDIVISIONS`) because
- * a posting in one language may still name a place in another.
+ * Location runtime configuration, organized per locale so every supported language
+ * contributes its own data and adding a locale is a single self-contained block. The
+ * resolver consumes the MERGED views (`STOP_NAMES`, `SUBDIVISIONS`, `TIER_CUES`,
+ * `SPECIFICITY_TEMPLATES`) because a posting in one language may still name a place in
+ * another.
  *
- * The structural resolver logic (corroboration, admin-level, county-seat,
- * abstention, hierarchy) is language-agnostic; these lists only add per-locale
- * precision/recall and are the place to extend as coverage grows.
+ * Runtime contract: the shipped package is `data/gazetteer.gzb`, packed from the JSONL
+ * dataset. Production reads only the tables in this file; place names and aliases are
+ * dataset surfaces. A durable alias therefore belongs in `RECORD_ALIASES_BY_COUNTRY`
+ * (location-store.ts), applied by `build:dataset` before `pack`, and
+ * `tests/patterns-artifact.spec.ts` plus `tests/artifact-sync.spec.ts` enforce that the
+ * committed `.gzb` honours it. Legacy `GazetteerIndex` majorCities/exonyms are injected
+ * by tests, never defaulted from here.
  *
- * Only `subdivisions` runs against the production binary; `majorCities` and `exonyms`
- * are applied by the legacy `GazetteerIndex` alone. The HU `kerület` rule needs a district
- * identifier (Roman I–XXIII or dotted 1–23) at the start of the clause, so bare `kerület`
- * and "Miskolc 1. kerület" abstain; "Miskolc, 1. kerület" (comma-separated) is a known
- * ceiling. `splitLocationClauses` and the resolver keep `III.` attached to `kerület`.
- * `főváros` is a build-time Budapest alias in
- * `RECORD_ALIASES_BY_COUNTRY` (location-store.ts).
+ * The structural resolver logic (corroboration, admin-level, county-seat, abstention,
+ * hierarchy) is language-agnostic; these lists only add per-locale precision/recall.
+ *
+ * The HU `kerület` rule needs a district identifier (Roman I–XXIII or dotted 1–23) at the
+ * start of the clause, so bare `kerület` and "Miskolc 1. kerület" abstain; the
+ * comma-separated "Miskolc, 1. kerület" is a known ceiling. `splitLocationClauses` and the
+ * resolver keep `III.` attached to `kerület`. `főváros` is a Budapest alias in
+ * `RECORD_ALIASES_BY_COUNTRY`.
  */
 import type { SupportedLanguage } from './types.js';
 
 export interface LocalePatterns {
   language: SupportedLanguage;
-  /** normalized city name -> the slug of the parent subdivision it sits under
-   *  (matched against an ancestor's `location:<...>:<slug>`, e.g. its county/state). */
-  majorCities: Record<string, string>;
   /** common words that collide with place names (single-token free-text is dropped). */
   stopNames: string[];
   /** city subdivisions ("Sector 2", "kerület") -> the parent place they resolve to. */
   subdivisions?: { re: RegExp; parentKey: string }[];
-  /** foreign / alternate-language names -> the canonical key they denote
-   *  ("bucharest" -> location:depth2:bucharest_bucuresti). Injected as extra exact surfaces so
-   *  an exonym resolves to the same place as its native name. */
-  exonyms?: Record<string, string>;
   /** Depth-shape rules this locale's listings commonly follow (see
    *  {@link SpecificityTemplate}); adding coverage for a new shape is a template
    *  reference here, not new resolver code. */
@@ -85,62 +84,6 @@ const RO: LocalePatterns = {
     { depth: 1, words: ['judet', 'judetul', 'judetului', 'jud', 'county'] },
     { depth: 2, words: ['comuna', 'comunei', 'oras', 'orasul', 'orasului', 'municipiul', 'municipiului'] },
   ],
-  majorCities: {
-    'cluj napoca': 'cluj',
-    timisoara: 'timis',
-    iasi: 'iasi',
-    constanta: 'constanta',
-    craiova: 'dolj',
-    brasov: 'brasov',
-    galati: 'galati',
-    ploiesti: 'prahova',
-    oradea: 'bihor',
-    braila: 'braila',
-    arad: 'arad',
-    pitesti: 'arges',
-    sibiu: 'sibiu',
-    bacau: 'bacau',
-    'targu mures': 'mures',
-    'baia mare': 'maramures',
-    buzau: 'buzau',
-    botosani: 'botosani',
-    'satu mare': 'satu_mare',
-    'ramnicu valcea': 'valcea',
-    suceava: 'suceava',
-    'piatra neamt': 'neamt',
-    'drobeta turnu severin': 'mehedinti',
-    focsani: 'vrancea',
-    targoviste: 'dambovita',
-    resita: 'caras_severin',
-    tulcea: 'tulcea',
-    slatina: 'olt',
-    calarasi: 'calarasi',
-    'alba iulia': 'alba',
-    giurgiu: 'giurgiu',
-    deva: 'hunedoara',
-    hunedoara: 'hunedoara',
-    zalau: 'salaj',
-    'sfantu gheorghe': 'covasna',
-    bistrita: 'bistrita_nasaud',
-    vaslui: 'vaslui',
-    slobozia: 'ialomita',
-    alexandria: 'teleorman',
-    'miercurea ciuc': 'harghita',
-    // Notable non-seat towns (trusted bare like the county seats). Ambiguous names
-    // (turda, onesti also exist elsewhere) promote only under the parent named here.
-    barlad: 'vaslui',
-    mioveni: 'arges',
-    turda: 'cluj',
-    medias: 'sibiu',
-    onesti: 'bacau',
-    // Bucharest-ring towns (very common in RO tech postings).
-    otopeni: 'ilfov',
-    voluntari: 'ilfov',
-    buftea: 'ilfov',
-    chiajna: 'ilfov',
-    'popesti leordeni': 'ilfov',
-  },
-  exonyms: { bucharest: 'location:depth2:bucharest_bucuresti' },
   specificityTemplates: [TEMPLATE_CITY_COUNTRY],
   stopNames: [
     'centru',
@@ -235,27 +178,6 @@ const HU: LocalePatterns = {
     { depth: 1, words: ['megye', 'megyei', 'megyeben', 'megyebe', 'megyenek', 'county'] },
     { depth: 2, words: ['varos', 'varosban', 'varosa', 'kozseg', 'kozsegben', 'telepules'] },
   ],
-  majorCities: {
-    budapest: 'budapest',
-    debrecen: 'hajdu_bihar',
-    szeged: 'csongrad_megye',
-    miskolc: 'borsod_abauj_zemplen_county',
-    pecs: 'baranya_county',
-    gyor: 'gyor_moson_sopron_megye',
-    nyiregyhaza: 'szabolcs_szatmar_bereg',
-    kecskemet: 'bacs_kiskun_county',
-    szekesfehervar: 'fejer_megye',
-    szombathely: 'vas_megye',
-    szolnok: 'jasz_nagykun_szolnok',
-    tatabanya: 'komarom_esztergom',
-    kaposvar: 'somogy_megye',
-    bekescsaba: 'bekes_county',
-    veszprem: 'veszprem_megye',
-    zalaegerszeg: 'zala_megye',
-    eger: 'heves_megye',
-    szekszard: 'tolna_megye',
-    salgotarjan: 'nograd_megye',
-  },
   subdivisions: [
     { re: new RegExp(`^${DISTRICT_ORDINAL}\\.\\s*ker[uü]let\\b`, 'gi'), parentKey: 'location:depth2:budapest_budapest' },
   ],
@@ -299,19 +221,6 @@ const ET: LocalePatterns = {
     { depth: 1, words: ['maakond', 'maakonna', 'maakonnas', 'maakonnast', 'maakonda', 'maakonnale', 'county'] },
     { depth: 2, words: ['linn', 'linna', 'linnas', 'vald', 'valla', 'vallas'] },
   ],
-  // Tallinn is stored bare; the other seats are stored as "<City> linn" depth-2
-  // municipalities (already trusted containers), so their bare seat name is exposed
-  // as an exonym rather than a (dead) major-city promotion.
-  majorCities: { tallinn: 'harjumaa' },
-  exonyms: {
-    tartu: 'location:depth2:tartu_tartumaa',
-    narva: 'location:depth2:narva_ida_virumaa',
-    parnu: 'location:depth2:parnu_parnumaa',
-    viljandi: 'location:depth2:viljandi_viljandimaa',
-    voru: 'location:depth2:voru_vorumaa',
-    'kohtla jarve': 'location:depth2:kohtla_jarve_ida_virumaa',
-    rakvere: 'location:depth2:rakvere_laane_virumaa',
-  },
   stopNames: [
     'uus',
     'vana',
@@ -348,21 +257,12 @@ const ET: LocalePatterns = {
 const NG: LocalePatterns = {
   language: 'ng',
   tierCues: [{ depth: 1, words: ['state'] }],
-  majorCities: {
-    ikeja: 'lagos_state',
-    abuja: 'federal_capital_territory',
-    'port harcourt': 'rivers_state',
-    uyo: 'akwa_ibom_state',
-    maiduguri: 'borno_state',
-    numan: 'adamawa_state',
-  },
   stopNames: ['delta', 'plateau', 'niger'],
 };
 
 // --------------------------------------------------------------------------- LV
 const LV: LocalePatterns = {
   language: 'lv',
-  majorCities: {},
   stopNames: [],
   tierCues: [
     { depth: 1, words: ['county'] },
@@ -373,7 +273,6 @@ const LV: LocalePatterns = {
 // --------------------------------------------------------------------------- LT
 const LT: LocalePatterns = {
   language: 'lt',
-  majorCities: {},
   stopNames: [],
   tierCues: [
     { depth: 1, words: ['apskritis', 'apskrities', 'county'] },
@@ -384,19 +283,10 @@ const LT: LocalePatterns = {
 // ------------------------------------------------------------------- merged view
 export const LOCALE_PATTERNS: readonly LocalePatterns[] = [RO, HU, ET, NG, LV, LT];
 
-export const MAJOR_CITIES: ReadonlyMap<string, string> = new Map(
-  LOCALE_PATTERNS.flatMap((l) => Object.entries(l.majorCities)),
-);
-
 export const STOP_NAMES: ReadonlySet<string> = new Set(LOCALE_PATTERNS.flatMap((l) => l.stopNames));
 
 export const SUBDIVISIONS: readonly { re: RegExp; parentKey: string }[] = LOCALE_PATTERNS.flatMap(
   (l) => l.subdivisions ?? [],
-);
-
-/** normalized exonym -> canonical key (merged across locales). */
-export const EXONYMS: ReadonlyMap<string, string> = new Map(
-  LOCALE_PATTERNS.flatMap((l) => Object.entries(l.exonyms ?? {})),
 );
 
 /** language -> normalized cue word -> admin depth it selects (per locale: the same

@@ -1,7 +1,6 @@
 import { type GazetteerPlace } from './place.js';
 import type { DictionaryTerm } from './types.js';
-/** Injectable per-locale data (tests supply synthetic; production uses the merged
- *  pattern views by default). */
+/** Injectable legacy data (tests supply synthetic); the default is none. */
 export interface GazetteerPatterns {
     majorCities?: ReadonlyMap<string, string>;
     exonyms?: ReadonlyMap<string, string>;
@@ -48,7 +47,7 @@ export declare class GazetteerIndex implements GazetteerReader {
     isLeaf(index: number): boolean;
     isMajor(index: number): boolean;
     /** Always-trusted places: every container (non-leaf admin unit), plus known
-     *  major cities (a leaf whose name maps — in MAJOR_CITIES — to the parent
+     *  major cities (a leaf whose name maps — in the injected majorCities — to the parent
      *  subdivision it actually sits under, so a same-named village elsewhere is not
      *  promoted). Computed at load so it tracks the depth model, not a stored list. */
     private computeMajor;

@@ -8,7 +8,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { normalizeText } from './normalize.js';
-import { EXONYMS, MAJOR_CITIES } from './patterns.js';
 import { depthFromTermType } from './place.js';
 export const GAZETTEER_SCHEMA_VERSION = 2;
 const FILE = 'gazetteer.json';
@@ -60,17 +59,14 @@ export class GazetteerIndex {
     maxDepthByLang;
     majorSet;
     majorCities;
-    constructor(places, parentsArr, surface, 
-    // Injectable so tests can drive promotion/exonyms with synthetic data without
-    // coupling to real locale data; production (and `load`) default to the merged views.
-    patterns = {}) {
+    constructor(places, parentsArr, surface, patterns = {}) {
         this.places = places;
         this.parentsArr = parentsArr;
-        this.majorCities = patterns.majorCities ?? MAJOR_CITIES;
+        this.majorCities = patterns.majorCities ?? new Map();
         this.keyToIdx = new Map(places.map((p, i) => [p.canonicalKey, i]));
         this.surfaceMap = new Map(Object.entries(surface));
         // Exonyms: extra exact surfaces pointing at an existing place's canonical key.
-        for (const [exonym, key] of patterns.exonyms ?? EXONYMS) {
+        for (const [exonym, key] of patterns.exonyms ?? []) {
             const idx = this.keyToIdx.get(key);
             if (idx === undefined)
                 continue;
@@ -120,7 +116,7 @@ export class GazetteerIndex {
         return this.majorSet.has(index);
     }
     /** Always-trusted places: every container (non-leaf admin unit), plus known
-     *  major cities (a leaf whose name maps — in MAJOR_CITIES — to the parent
+     *  major cities (a leaf whose name maps — in the injected majorCities — to the parent
      *  subdivision it actually sits under, so a same-named village elsewhere is not
      *  promoted). Computed at load so it tracks the depth model, not a stored list. */
     computeMajor() {

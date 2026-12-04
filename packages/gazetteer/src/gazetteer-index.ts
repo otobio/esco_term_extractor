@@ -8,12 +8,10 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { normalizeText } from './normalize.js';
-import { EXONYMS, MAJOR_CITIES } from './patterns.js';
 import { depthFromTermType, type GazetteerPlace } from './place.js';
 import type { DictionaryTerm } from './types.js';
 
-/** Injectable per-locale data (tests supply synthetic; production uses the merged
- *  pattern views by default). */
+/** Injectable legacy data (tests supply synthetic); the default is none. */
 export interface GazetteerPatterns {
   majorCities?: ReadonlyMap<string, string>;
   exonyms?: ReadonlyMap<string, string>;
@@ -106,15 +104,13 @@ export class GazetteerIndex implements GazetteerReader {
     readonly places: GazetteerPlace[],
     private readonly parentsArr: number[][],
     surface: Record<string, number[]>,
-    // Injectable so tests can drive promotion/exonyms with synthetic data without
-    // coupling to real locale data; production (and `load`) default to the merged views.
     patterns: GazetteerPatterns = {},
   ) {
-    this.majorCities = patterns.majorCities ?? MAJOR_CITIES;
+    this.majorCities = patterns.majorCities ?? new Map();
     this.keyToIdx = new Map(places.map((p, i) => [p.canonicalKey, i]));
     this.surfaceMap = new Map(Object.entries(surface));
     // Exonyms: extra exact surfaces pointing at an existing place's canonical key.
-    for (const [exonym, key] of patterns.exonyms ?? EXONYMS) {
+    for (const [exonym, key] of patterns.exonyms ?? []) {
       const idx = this.keyToIdx.get(key);
       if (idx === undefined) continue;
       const norm = normalizeText(exonym);
@@ -163,7 +159,7 @@ export class GazetteerIndex implements GazetteerReader {
   }
 
   /** Always-trusted places: every container (non-leaf admin unit), plus known
-   *  major cities (a leaf whose name maps — in MAJOR_CITIES — to the parent
+   *  major cities (a leaf whose name maps — in the injected majorCities — to the parent
    *  subdivision it actually sits under, so a same-named village elsewhere is not
    *  promoted). Computed at load so it tracks the depth model, not a stored list. */
   private computeMajor(): Set<number> {

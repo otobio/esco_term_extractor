@@ -1,0 +1,57 @@
+[
+  {
+    "country": "ro",
+    "text": "bucharest",
+    "key": "location:depth2:bucharest_bucuresti"
+  },
+  {
+    "country": "et",
+    "text": "tartu",
+    "key": "location:depth2:tartu_tartumaa"
+  },
+  {
+    "country": "et",
+    "text": "narva",
+    "key": "location:depth2:narva_ida_virumaa"
+  },
+  {
+    "country": "et",
+    "text": "parnu",
+    "key": "location:depth2:parnu_parnumaa"
+  },
+  {
+    "country": "et",
+    "text": "viljandi",
+    "key": "location:depth2:viljandi_viljandimaa"
+  },
+  {
+    "country": "et",
+    "text": "voru",
+    "key": "location:depth2:voru_vorumaa"
+  },
+  {
+    "country": "et",
+    "text": "kohtla jarve",
+    "key": "location:depth2:kohtla_jarve_ida_virumaa"
+  },
+  {
+    "country": "et",
+    "text": "rakvere",
+    "key": "location:depth2:rakvere_laane_virumaa"
+  },
+  {
+    "country": "hu",
+    "text": "főváros",
+    "key": "location:depth2:budapest_budapest"
+  },
+  {
+    "country": "hu",
+    "text": "fővárosi",
+    "key": "location:depth2:budapest_budapest"
+  },
+  {
+    "country": "hu",
+    "text": "XIII. kerület",
+    "key": "location:depth2:budapest_budapest"
+  }
+]

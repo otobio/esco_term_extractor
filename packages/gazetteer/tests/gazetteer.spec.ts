@@ -53,7 +53,7 @@ interface BuildOpts {
 }
 
 /** Build an index + resolver with fully injected patterns (defaults: none), so a
- *  fixture is isolated from production STOP_NAMES / MAJOR_CITIES / SUBDIVISIONS. */
+ *  fixture is isolated from production STOP_NAMES / SUBDIVISIONS. */
 function build(specs: PlaceSpec[], opts: BuildOpts = {}) {
   const index = GazetteerIndex.fromTerms(specs.map(toTerm), edgesOf(specs), {
     majorCities: new Map(Object.entries(opts.majorCities ?? {})),
