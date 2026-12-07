@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { enrich, type RawRow } from '../src/location-store.ts';
+import { enrich, inputFilePaths, type RawRow } from '../src/location-store.ts';
 
 /*
  * STANDARDIZED gazetteer tests (see gazetteer.spec.ts).
@@ -152,5 +152,12 @@ describe('HU alias surfaces keep the current tree while adding the new public la
     expect(county?.surfaces.map((s) => s.text)).toEqual(
       expect.arrayContaining(['csongrad megye', 'csongrad csanad megye', 'csongrad megye county']),
     );
+  });
+});
+
+describe('inputFilePaths', () => {
+  it('includes countryInfo.txt among the hashed build inputs', () => {
+    const names = inputFilePaths('/data', undefined).map((path) => path.split('/').pop());
+    expect(names).toContain('countryInfo.txt');
   });
 });

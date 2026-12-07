@@ -172,3 +172,5 @@ export interface MysqlSink {
 /** Create the schema, upsert rows by natural key (never deletes), and record a build_run. */
 export declare function writeMysql(cfg: MysqlSink, records: LocationRecord[], meta: DatasetMeta): Promise<void>;
 export declare function statsMysql(cfg: MysqlSink): Promise<void>;
+export declare const COUNTRY_INFO_FILE = "countryInfo.txt";
+export declare function inputFilePaths(geonamesDir: string, altnamesPath: string | undefined): string[];

@@ -1,5 +1,5 @@
 {
-  "downloadedAt": "2026-12-04T06:10:33.378Z",
+  "downloadedAt": "2026-12-07T07:12:37.730Z",
   "source": "https://download.geonames.org/export/dump/",
   "files": {
     "RO.txt": "1346861d384996d0992acd16c88a925098090fef2ba85059d25243926d000ee5",
@@ -8,6 +8,7 @@
     "EE.txt": "df9716a1cf9747931e7cc6e8646a7c320b357ae683bb9d1526dc270c6ddf26ca",
     "LV.txt": "785dbdbfbf7e5f0146641cacd343ecbf4934efc0eb290945e00e73b59e866851",
     "LT.txt": "930f0d4e7f6a7455eb7de42da00464b0d4704aeed915410e245ae24dd661488d",
+    "countryInfo.txt": "79f8f59ea01cbb40438bf1856dd6c2ff201f03f8fc72d0530b2646aaf603ef04",
     "alternateNamesV2.txt": "999735d399cdd019790954892971c3cfbcf1e25c24ca039e8b8cfdc001a03115"
   }
 }

@@ -1,6 +1,6 @@
 # GeoNames build inputs
 
-Per-country dumps (`RO/NG/HU/EE/LV/LT.txt`) + language-tagged `alternateNamesV2.txt`, from
+Per-country dumps (`RO/NG/HU/EE/LV/LT.txt`) + `countryInfo.txt` (ISO → geonameid, names, languages for every country; the source of all country nodes) + language-tagged `alternateNamesV2.txt`, from
 <https://download.geonames.org/export/dump/>. Consumed by `location-store.ts` to build
 the dataset (`npm run build:dataset`).
 

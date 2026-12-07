@@ -41,7 +41,7 @@ packages/gazetteer/
     ├── gazetteer.gzb          # shipped runtime artifact (packed)
     ├── gazetteer.json         # legacy JSON index
     ├── location/*.jsonl       # enriched dataset (from build:dataset) — committed, input to pack
-    └── geonames/              # build inputs (country dumps + alternateNamesV2.txt, gitignored)
+    └── geonames/              # build inputs (country dumps + countryInfo.txt + alternateNamesV2.txt, gitignored)
 ```
 
 `normalize` / `tokenizer` / `types` are small copies so the package is fully
@@ -53,7 +53,7 @@ self-contained; TS structural typing bridges them to the host's identical types.
 
 ```
 BUILD TIME (offline, re-runnable)                                  │  RUNTIME
- data/geonames/*.txt + alternateNamesV2.txt   (hashes: SOURCES.json)│
+ data/geonames/*.txt + countryInfo.txt + alternateNamesV2.txt   (hashes: SOURCES.json)│
    + code-owned enrichment (src/location-store.ts)                  │
         │  npm run build:dataset                                    │
         ▼                                                           │

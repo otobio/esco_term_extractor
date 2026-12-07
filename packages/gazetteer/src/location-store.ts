@@ -55,7 +55,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { normalizeText } from './normalize.js';
+import { loadCountryAltNames, mergeCountries, parseCountryInfo, reportCollisions } from './countries.js';
+import { isLatinName, normalizeText } from './normalize.js';
 
 export const DATASET_SCHEMA_VERSION = 1;
 
@@ -148,10 +149,6 @@ export const DEFAULT_GEONAMES: GeonamesCountryFile[] = [
   { file: 'LV.txt', iso: 'LV', locale: 'lv', countryName: 'Latvia', aliases: ['Lettország', 'Letonia', 'Lettorszag', 'Lati'] },
   { file: 'LT.txt', iso: 'LT', locale: 'lt', countryName: 'Lithuania', aliases: ['Lituania', 'Litvania', 'Leedu'] },
 ];
-
-/** Keep only names we can match against RO/EN/HU/ET job text: has a Latin letter and
- *  no Cyrillic / Greek / Arabic / CJK / Hangul. Drops the non-Latin GeoNames aliases. */
-const isLatinName = (s: string): boolean => /[a-zA-Z]/.test(s) && !/[Ͱ-ϿЀ-ӿ԰-ۿ　-鿿가-힯]/.test(s);
 
 /**
  * Parse GeoNames per-country dumps into flat rows with a resolved `parent_id`.
@@ -307,10 +304,9 @@ export const DEFAULT_EUROPEAN_COUNTRIES: CountryDef[] = [
   { code: 'us', name: 'United States', aliases: ['USA', 'United States of America'] },
 ];
 
-const COUNTRY_BUCKET_BY_ISO = new Map<string, string>([
-  ...DEFAULT_EUROPEAN_COUNTRIES.map((c): [string, string] => [c.code, c.code]),
-  ...DEFAULT_GEONAMES.map((c): [string, string] => [c.iso.toLowerCase(), c.locale]),
-]);
+const COUNTRY_BUCKET_BY_ISO = new Map<string, string>(
+  DEFAULT_GEONAMES.map((c): [string, string] => [c.iso.toLowerCase(), c.locale]),
+);
 
 /**
  * ISO 3166-1 alpha-2 country code (any case) → the bucket a place's `languageCode`
@@ -936,6 +932,7 @@ export async function statsMysql(cfg: MysqlSink): Promise<void> {
 // ─────────────────────────────────────────────────────────────────────── CLI
 
 const INPUTS_FILE = 'SOURCES.json';
+export const COUNTRY_INFO_FILE = 'countryInfo.txt';
 
 interface BuildOptions {
   geonamesDir: string;
@@ -949,9 +946,10 @@ async function sha256File(path: string): Promise<string> {
   return hash.digest('hex');
 }
 
-function inputFilePaths(geonamesDir: string, altnamesPath: string | undefined): string[] {
+export function inputFilePaths(geonamesDir: string, altnamesPath: string | undefined): string[] {
   const dumps = DEFAULT_GEONAMES.map((g) => join(geonamesDir, g.file));
-  return altnamesPath ? [...dumps, altnamesPath] : dumps;
+  const withCountryInfo = [...dumps, join(geonamesDir, COUNTRY_INFO_FILE)];
+  return altnamesPath ? [...withCountryInfo, altnamesPath] : withCountryInfo;
 }
 
 async function hashInputs(geonamesDir: string, altnamesPath: string | undefined): Promise<Record<string, string>> {
@@ -975,13 +973,55 @@ async function verifyInputs(geonamesDir: string, altnamesPath: string | undefine
   return Object.keys(actual).filter((name) => recorded[name] !== actual[name]);
 }
 
+function appendCountryAliases(rows: RawRow[], countries: CountryDef[]): void {
+  const byBucket = new Map(countries.map((c) => [gazetteerCountryBucket(c.code), c]));
+  for (const row of rows) {
+    if (row.type !== 'country') continue;
+    const country = byBucket.get(asStr(row.country_code));
+    if (!country) continue;
+    const existing: string[] = JSON.parse(asStr(row.alternate_names) || '[]');
+    row.alternate_names = JSON.stringify([...new Set([...existing, country.name, ...(country.aliases ?? [])])]);
+  }
+}
+
+function placeSurfaces(rows: RawRow[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const row of rows) {
+    if (row.type === 'country') continue;
+    const alternates: string[] = JSON.parse(asStr(row.alternate_names) || '[]');
+    for (const surface of new Set([asStr(row.name), ...alternates].map(normalizeText))) {
+      const places = out.get(surface) ?? [];
+      places.push(`${asStr(row.name)} [${asStr(row.country_code)}]`);
+      out.set(surface, places);
+    }
+  }
+  return out;
+}
+
 async function buildRecords(opts: BuildOptions): Promise<{ records: LocationRecord[]; report: EnrichReport }> {
-  const raw = [...(await readGeonames(opts.geonamesDir)), ...europeanCountryRows()];
+  const hierarchyRows = await readGeonames(opts.geonamesDir);
+  const info = parseCountryInfo(await readFile(join(opts.geonamesDir, COUNTRY_INFO_FILE), 'utf8'));
+  const altNames = opts.altnamesPath ? await loadCountryAltNames(opts.altnamesPath, info) : new Map<string, string[]>();
+  const { countries, report: countryReport } = mergeCountries(info, altNames, DEFAULT_EUROPEAN_COUNTRIES);
+  const hierarchyCodes = new Set(DEFAULT_GEONAMES.map((g) => g.iso.toLowerCase()));
+  const hierarchyLocales = new Set(DEFAULT_GEONAMES.map((g) => g.locale));
+  const syntheticCountries = countries
+    .filter((c) => !hierarchyCodes.has(c.code))
+    .map((c) => (hierarchyLocales.has(c.code) ? { ...c, code: `${c.code}_iso` } : c));
+  appendCountryAliases(hierarchyRows, countries.filter((c) => hierarchyCodes.has(c.code)));
+
+  const raw = [...hierarchyRows, ...europeanCountryRows(syntheticCountries)];
   if (opts.altnamesPath) {
     const altMap = await loadAlternateNames(opts.altnamesPath, raw);
     const hit = applyAlternateNames(raw, altMap);
     console.log(`alt-names: language-filtered exonyms attached to ${hit} places (from ${opts.altnamesPath})`);
   }
+
+  console.log(`countries: ${countries.length} generated, ${countryReport.dropped.length} shared surfaces dropped`);
+  for (const d of countryReport.dropped) console.log(`  dropped ${d.surface}: ${d.isos.join(',')}`);
+  const collisions = reportCollisions(countries, placeSurfaces(raw));
+  console.log(`country/place surface collisions: ${collisions.length}`);
+  for (const line of collisions) console.log(`  ${line}`);
   return enrich(raw, opts.thresholds);
 }
 
@@ -990,7 +1030,7 @@ function jsonlOf(records: LocationRecord[]): string {
 }
 
 function datasetSources(): string {
-  return `geonames:${DEFAULT_GEONAMES.map((g) => g.iso).join(',')}`;
+  return `geonames:${DEFAULT_GEONAMES.map((g) => g.iso).join(',')}+countryInfo`;
 }
 
 async function main(): Promise<void> {

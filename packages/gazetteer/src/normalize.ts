@@ -21,3 +21,5 @@ export function normalizeText(input: string): string {
 export function words(normalized: string): string[] {
   return normalized ? normalized.split(' ') : [];
 }
+
+export const isLatinName = (s: string): boolean => /[a-zA-Z]/.test(s) && !/[Ͱ-ϿЀ-ӿ԰-ۿ　-鿿가-힯]/.test(s);

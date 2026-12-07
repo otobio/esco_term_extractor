@@ -20,3 +20,4 @@ export function normalizeText(input) {
 export function words(normalized) {
     return normalized ? normalized.split(' ') : [];
 }
+export const isLatinName = (s) => /[a-zA-Z]/.test(s) && !/[Ͱ-ϿЀ-ӿ԰-ۿ　-鿿가-힯]/.test(s);

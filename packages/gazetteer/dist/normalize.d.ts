@@ -10,3 +10,4 @@
 export declare function normalizeText(input: string): string;
 /** Split a normalized string into word tokens. */
 export declare function words(normalized: string): string[];
+export declare const isLatinName: (s: string) => boolean;
