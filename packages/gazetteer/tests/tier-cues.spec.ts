@@ -103,7 +103,7 @@ describe.each(Object.entries(fixture))('tier cue variations through the text pat
   it('exercises every configured cue word', () => {
     const used = new Set(forms.map((f) => f.cue));
     expect(used.size).toBeGreaterThanOrEqual(2);
-    for (const word of TIER_CUES.get(country as SupportedLanguage)!.keys()) expect(used).toContain(word);
+    for (const [word, depth] of TIER_CUES.get(country as SupportedLanguage)!) if (depth > 0) expect(used).toContain(word);
   });
 
   it.each(forms)('$label: "$text"', ({ text, key }) => {

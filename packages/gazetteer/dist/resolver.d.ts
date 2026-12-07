@@ -69,6 +69,7 @@ export interface GazetteerConfig {
     }[];
     specificityTemplates: ReadonlyMap<SupportedLanguage, readonly SpecificityTemplate[]>;
     tierCues: ReadonlyMap<SupportedLanguage, ReadonlyMap<string, number>>;
+    commonWordCountries: ReadonlySet<string>;
 }
 export declare const GAZETTEER_CONFIG: GazetteerConfig;
 export declare class GazetteerResolver {
@@ -84,8 +85,11 @@ export declare class GazetteerResolver {
     private cuedIdxs;
     private scanSubdivisions;
     private accept;
+    private trustsCountry;
     private isPrimarySeat;
     private corroborated;
+    private preferHome;
+    private isHomeAnchor;
     private disambiguate;
     private add;
     private toTerm;

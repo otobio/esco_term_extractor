@@ -11,6 +11,7 @@ export const TEMPLATE_CITY_COUNTRY = specificityTemplate('city_country', '{DEPTH
 const RO = {
     language: 'ro',
     tierCues: [
+        { depth: 0, words: ['country', 'tara'] },
         { depth: 1, words: ['judet', 'judetul', 'judetului', 'jud', 'county'] },
         { depth: 2, words: ['comuna', 'comunei', 'oras', 'orasul', 'orasului', 'municipiul', 'municipiului'] },
     ],
@@ -102,6 +103,7 @@ export const DISTRICT_ORDINAL = `(?:${ROMAN_1_23}|${ARABIC_1_23})`;
 const HU = {
     language: 'hu',
     tierCues: [
+        { depth: 0, words: ['country', 'orszag'] },
         { depth: 1, words: ['megye', 'megyei', 'megyeben', 'megyebe', 'megyenek', 'county'] },
         { depth: 2, words: ['varos', 'varosban', 'varosa', 'kozseg', 'kozsegben', 'telepules'] },
     ],
@@ -144,6 +146,7 @@ const HU = {
 const ET = {
     language: 'et',
     tierCues: [
+        { depth: 0, words: ['country', 'riik'] },
         { depth: 1, words: ['maakond', 'maakonna', 'maakonnas', 'maakonnast', 'maakonda', 'maakonnale', 'county'] },
         { depth: 2, words: ['linn', 'linna', 'linnas', 'vald', 'valla', 'vallas'] },
     ],
@@ -181,7 +184,10 @@ const ET = {
 // free-text mention is not a location signal (a corroborated one still resolves).
 const NG = {
     language: 'ng',
-    tierCues: [{ depth: 1, words: ['state'] }],
+    tierCues: [
+        { depth: 0, words: ['country'] },
+        { depth: 1, words: ['state'] },
+    ],
     stopNames: ['delta', 'plateau', 'niger'],
 };
 // --------------------------------------------------------------------------- LV
@@ -189,6 +195,7 @@ const LV = {
     language: 'lv',
     stopNames: [],
     tierCues: [
+        { depth: 0, words: ['country', 'valsts'] },
         { depth: 1, words: ['county'] },
         { depth: 2, words: ['pilseta', 'pilsetas', 'ciems', 'ciema'] },
     ],
@@ -198,6 +205,7 @@ const LT = {
     language: 'lt',
     stopNames: [],
     tierCues: [
+        { depth: 0, words: ['country', 'salis'] },
         { depth: 1, words: ['apskritis', 'apskrities', 'county'] },
         { depth: 2, words: ['miestas', 'miesto', 'miestelis', 'miestelio', 'savivaldybe', 'savivaldybes'] },
     ],
@@ -206,6 +214,11 @@ const LT = {
 export const LOCALE_PATTERNS = [RO, HU, ET, NG, LV, LT];
 export const STOP_NAMES = new Set(LOCALE_PATTERNS.flatMap((l) => l.stopNames));
 export const SUBDIVISIONS = LOCALE_PATTERNS.flatMap((l) => l.subdivisions ?? []);
+/** Canonical keys of countries whose names are also ordinary words or given names
+ *  (Jordan, Chad, Turkey...). A bare mention in prose is never trusted for these,
+ *  even when `trustBareForeignCountry` is set; they need a structured field, a country
+ *  cue or location shape. */
+export const COMMON_WORD_COUNTRIES = new Set(['jordan', 'chad', 'turkey', 'georgia', 'chile', 'mali', 'peru', 'guinea', 'jersey', 'panama'].map((name) => `location:depth0:${name}`));
 /** language -> normalized cue word -> admin depth it selects (per locale: the same
  *  word can name different tiers in different countries). */
 export const TIER_CUES = new Map(LOCALE_PATTERNS.map((l) => [

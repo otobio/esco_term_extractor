@@ -60,6 +60,10 @@ export interface NeighbourOptions {
   anchors?: 'any' | 'strong';
 }
 
+export type ForeignPolicy = 'drop' | 'keep';
+
 export interface ResolveOptions {
   neighbours?: NeighbourOptions;
+  foreign?: ForeignPolicy;
+  trustBareForeignCountry?: boolean;
 }

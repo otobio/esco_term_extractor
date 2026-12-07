@@ -53,6 +53,9 @@ export interface NeighbourOptions {
     /** `strong` anchors only on structured input or tier-cued mentions (body text). */
     anchors?: 'any' | 'strong';
 }
+export type ForeignPolicy = 'drop' | 'keep';
 export interface ResolveOptions {
     neighbours?: NeighbourOptions;
+    foreign?: ForeignPolicy;
+    trustBareForeignCountry?: boolean;
 }

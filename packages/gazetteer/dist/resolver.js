@@ -47,7 +47,7 @@
  *   can supply synthetic data without coupling to real locale data.
  */
 import { normalizeText, words } from './normalize.js';
-import { DISTRICT_ORDINAL, SPECIFICITY_TEMPLATES, STOP_NAMES, SUBDIVISIONS, TIER_CUES } from './patterns.js';
+import { COMMON_WORD_COUNTRIES, DISTRICT_ORDINAL, SPECIFICITY_TEMPLATES, STOP_NAMES, SUBDIVISIONS, TIER_CUES } from './patterns.js';
 export const GAZETTEER_CONFIG = {
     maxPerBucket: 8,
     fuzzyMinLen: 5,
@@ -59,6 +59,7 @@ export const GAZETTEER_CONFIG = {
     subdivisions: SUBDIVISIONS,
     specificityTemplates: SPECIFICITY_TEMPLATES,
     tierCues: TIER_CUES,
+    commonWordCountries: COMMON_WORD_COUNTRIES,
 };
 const MAX_NGRAM = 5;
 function baseName(displayName) {
@@ -74,6 +75,14 @@ function adjacentOrdinalJoin(clauses, i) {
         return undefined;
     return `${clauses[i].text}. ${next.text}`;
 }
+const LOCATION_SHAPE_MAX_PRECEDING_WORDS = 3;
+function isLocationShaped(span, clauses, i) {
+    if (i === 0 || i !== clauses.length - 1)
+        return false;
+    const spansWholeClause = words(normalizeText(clauses[i].text)).join(' ') === span;
+    const precedingWords = words(normalizeText(clauses[i - 1].text)).length;
+    return spansWholeClause && precedingWords <= LOCATION_SHAPE_MAX_PRECEDING_WORDS;
+}
 const CUE_WORDS = new Set([...TIER_CUES.values()].flatMap((cues) => [...cues.keys()]));
 export class GazetteerResolver {
     gaz;
@@ -86,9 +95,12 @@ export class GazetteerResolver {
         const neighbours = this.neighbourOptions(options);
         const mentions = [];
         if (structuredLocation)
-            this.scanSpans(structuredLocation, 'structured', mentions);
+            this.scanSpans(structuredLocation, 'structured', mentions, countryCode);
         for (const [i, c] of clauses.entries()) {
-            this.scanSpans(c.text, 'text', mentions);
+            const firstNew = mentions.length;
+            this.scanSpans(c.text, 'text', mentions, countryCode);
+            for (const m of mentions.slice(firstNew))
+                m.locationShaped = isLocationShaped(m.text, clauses, i);
             this.scanSubdivisions(c.text, mentions);
             const joined = adjacentOrdinalJoin(clauses, i);
             if (joined)
@@ -96,11 +108,14 @@ export class GazetteerResolver {
         }
         if (!mentions.length)
             return [];
-        const scoped = countryCode
-            ? mentions
-                .map((m) => ({ ...m, idxs: m.idxs.filter((idx) => this.gaz.place(idx).languageCode === countryCode) }))
-                .filter((m) => m.idxs.length)
-            : mentions;
+        const keepsForeign = !countryCode || options.foreign === 'keep';
+        const inScope = (idx) => {
+            const place = this.gaz.place(idx);
+            return keepsForeign || place.languageCode === countryCode || place.depth === 0;
+        };
+        const scoped = mentions
+            .map((m) => ({ ...m, idxs: m.idxs.filter(inScope) }))
+            .filter((m) => m.idxs.length);
         if (!scoped.length)
             return [];
         const adminInText = new Set();
@@ -112,10 +127,10 @@ export class GazetteerResolver {
         }
         const accepted = new Map();
         for (const m of scoped) {
-            const gated = m.idxs.filter((idx) => this.accept(idx, m, adminInText));
+            const gated = m.idxs.filter((idx) => this.accept(idx, m, adminInText) && this.trustsCountry(idx, m, countryCode, options));
             if (!gated.length)
                 continue;
-            const chosen = this.disambiguate(gated, adminInText);
+            const chosen = this.disambiguate(this.preferHome(gated, countryCode), adminInText);
             const score = m.source === 'structured'
                 ? this.cfg.scores.structured
                 : m.fuzzy
@@ -195,7 +210,7 @@ export class GazetteerResolver {
         const idx = this.gaz.indexOfKey(key);
         return idx === undefined ? null : this.gaz.place(idx).displayName;
     }
-    scanSpans(text, source, out) {
+    scanSpans(text, source, out, countryCode) {
         const toks = words(normalizeText(text));
         const fuzzyOn = source === 'structured' || this.cfg.enableFuzzy;
         let i = 0;
@@ -207,7 +222,7 @@ export class GazetteerResolver {
                     continue;
                 const idxs = this.gaz.exact(span);
                 if (idxs.length) {
-                    const cued = source === 'text' ? this.cuedIdxs(idxs, toks[i - 1], toks[i + n]) : [];
+                    const cued = source === 'text' ? this.cuedIdxs(idxs, toks[i - 1], toks[i + n], countryCode) : [];
                     const cueInSpan = n > 1 && toks.slice(i, i + n).some((w) => CUE_WORDS.has(w));
                     if (cued.length)
                         out.push({ idxs: cued, spanWords: n, fuzzy: false, source, text: span, cued: true });
@@ -228,19 +243,24 @@ export class GazetteerResolver {
             }
         }
     }
-    cuedIdxs(idxs, before, after) {
-        const picked = new Set();
+    cuedIdxs(idxs, before, after, countryCode) {
+        const selections = [];
         for (const [locale, cues] of this.cfg.tierCues) {
-            const depth = (before !== undefined ? cues.get(before) : undefined) ?? (after !== undefined ? cues.get(after) : undefined);
-            if (depth === undefined)
-                continue;
-            for (const idx of idxs) {
-                const place = this.gaz.place(idx);
-                if (place.languageCode === locale && place.depth === depth)
-                    picked.add(idx);
+            for (const word of [before, after]) {
+                const depth = word === undefined ? undefined : cues.get(word);
+                if (depth === undefined)
+                    continue;
+                if (depth === 0 && countryCode !== undefined && locale !== countryCode)
+                    continue;
+                selections.push({ locale, depth });
             }
         }
-        return [...picked];
+        if (new Set(selections.map((s) => s.depth)).size !== 1)
+            return [];
+        return idxs.filter((idx) => {
+            const place = this.gaz.place(idx);
+            return selections.some((s) => place.depth === s.depth && (s.depth === 0 || place.languageCode === s.locale));
+        });
     }
     scanSubdivisions(text, out) {
         for (const sub of this.cfg.subdivisions) {
@@ -265,6 +285,19 @@ export class GazetteerResolver {
             return true;
         return this.gaz.parentsOf(idx).some((p) => adminInText.has(p));
     }
+    trustsCountry(idx, m, countryCode, options) {
+        if (!countryCode || m.source === 'structured' || m.cued)
+            return true;
+        const place = this.gaz.place(idx);
+        const foreignCountry = place.depth === 0 && place.languageCode !== countryCode;
+        if (!foreignCountry)
+            return true;
+        if (m.locationShaped)
+            return true;
+        const trustsBareMentions = options.trustBareForeignCountry === true;
+        const isCommonWordCountry = this.cfg.commonWordCountries.has(place.canonicalKey);
+        return trustsBareMentions && !isCommonWordCountry;
+    }
     isPrimarySeat(idx) {
         const name = baseName(this.gaz.place(idx).displayName);
         for (const pi of this.gaz.parentsOf(idx)) {
@@ -278,6 +311,15 @@ export class GazetteerResolver {
     }
     corroborated(idx, adminInText) {
         return this.gaz.parentsOf(idx).some((q) => adminInText.has(q));
+    }
+    preferHome(gated, countryCode) {
+        if (!countryCode)
+            return gated;
+        const home = gated.filter((idx) => this.gaz.place(idx).languageCode === countryCode);
+        return home.some((idx) => this.isHomeAnchor(idx)) ? home : gated;
+    }
+    isHomeAnchor(idx) {
+        return !this.gaz.isLeaf(idx) || this.isPrimarySeat(idx);
     }
     disambiguate(gated, adminInText) {
         if (gated.length === 1)

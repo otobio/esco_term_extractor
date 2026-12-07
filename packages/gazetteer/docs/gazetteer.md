@@ -49,7 +49,10 @@ Do not hand-edit the JSONL or the `.gzb`, and do not rely on one-off DB edits.
 | Optional MySQL copy | `npm run build:dataset -- --mysql` (`MYSQL_*` env, `mysql2`) | MySQL; `npm run stats` reads it |
 
 `alternateNamesV2.txt` must be named exactly that in `data/geonames/` (the script
-default). Only `--mysql` and `stats` touch MySQL; `pack` and runtime never do.
+default). Country nodes (all ISO countries) are generated from `countryInfo.txt` plus
+`alternateNamesV2.txt`, merged under the code-owned override list
+`DEFAULT_EUROPEAN_COUNTRIES`; the build prints shared-surface drops and country/place
+collisions. Only `--mysql` and `stats` touch MySQL; `pack` and runtime never do.
 
 Standard workflow for any data change: edit the enrichment code in
 `src/location-store.ts` → `npm run build:dataset` → `npm run pack` → `npm test` →
@@ -134,6 +137,39 @@ The resolver should behave like a hierarchy-aware place matcher:
 
 This package is not a semantic search engine. It should not guess place names
 from vector similarity.
+
+## Country Handling
+
+Country nodes and names are generated from GeoNames `countryInfo.txt` plus
+`alternateNamesV2`, merged under the code-owned `DEFAULT_EUROPEAN_COUNTRIES`
+overrides. A surface owned by two countries is dropped unless an override claims
+it; collisions are reported at build time.
+
+`countryCode` is always the home country. Resolver options:
+
+| Option | Default | Effect |
+|---|---|---|
+| `foreign` | `'drop'` | `'drop'` removes places outside the home country; `'keep'` returns them |
+| `trustBareForeignCountry` | `false` | accept a bare foreign country name found in free text |
+| `neighbours` | none | neighbouring country codes allowed through the home-country gate |
+
+Trust ladder for a foreign country: structured field and location-shaped text
+("in X", "X, ...") are always accepted; a bare mention elsewhere is accepted only
+when `trustBareForeignCountry` is true (title and description profiles set it).
+
+Countries whose names are ordinary words or given names (`COMMON_WORD_COUNTRIES` in
+`patterns.ts`: Jordan, Chad, Turkey, Georgia, Chile, Mali, Peru, Guinea, Jersey,
+Panama) are never trusted as bare prose mentions, even with `trustBareForeignCountry`;
+they need a structured field, a country cue or location shape.
+
+Priority for one mention: country cue, then a major home-country place, then the
+country, then the usual scoring. Without `countryCode` the country wins.
+
+Country cues are depth-0 entries in each locale's `tierCues` (`country` plus the
+local word: `tara`, `orszag`, `riik`, `valsts`, `salis`), so one mechanism serves
+every tier. With a `countryCode` only the home locale's depth-0 cues apply; without
+one, all locales' cues apply. A depth-0 cue selects any country, since countries
+are not locale-owned. If the words around a span cue different depths, no cue applies.
 
 ## Precision Rules
 

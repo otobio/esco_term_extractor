@@ -77,6 +77,11 @@ export declare const SUBDIVISIONS: readonly {
     re: RegExp;
     parentKey: string;
 }[];
+/** Canonical keys of countries whose names are also ordinary words or given names
+ *  (Jordan, Chad, Turkey...). A bare mention in prose is never trusted for these,
+ *  even when `trustBareForeignCountry` is set; they need a structured field, a country
+ *  cue or location shape. */
+export declare const COMMON_WORD_COUNTRIES: ReadonlySet<string>;
 /** language -> normalized cue word -> admin depth it selects (per locale: the same
  *  word can name different tiers in different countries). */
 export declare const TIER_CUES: ReadonlyMap<SupportedLanguage, ReadonlyMap<string, number>>;

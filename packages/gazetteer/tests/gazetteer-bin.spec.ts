@@ -174,9 +174,10 @@ describe('GZB is a drop-in under the resolver', () => {
 });
 
 describe('structured cross-country resolution (the abroad-signal mechanism)', () => {
-  it('filters out a foreign country when a countryCode gate is passed', () => {
+  it('keeps a foreign country, tagged with its own languageCode, when a countryCode gate is passed', () => {
     const terms = resolver().resolve([], 'Zedland', 'ro');
-    expect(terms).toEqual([]);
+    expect(terms.map((t) => t.canonicalKey)).toContain('location:depth0:zedland');
+    expect(terms.every((t) => (t.languageCode as string) === 'zz')).toBe(true);
   });
 
   it('resolves the foreign country, tagged with its own languageCode, when unfiltered', () => {
