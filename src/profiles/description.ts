@@ -808,7 +808,7 @@ function resolveLocationTerms(text: string, deps: DescriptionDeps): ResolvedTerm
   if (!deps.gazetteer) return [];
   const country = gazetteerCountryBucket(deps.countryCode ?? deps.locale);
   const neighbours = deps.neighbours && { ...deps.neighbours, anchors: 'strong' as const };
-  return deps.gazetteer.resolve(splitLocationClauses(text, 'text'), undefined, country, { neighbours }).map((term) => ({
+  return deps.gazetteer.resolve(splitLocationClauses(text, 'text'), undefined, country, { neighbours, trustBareForeignCountry: true }).map((term) => ({
     key: term.canonicalKey,
     name: term.displayName,
     score: term.score,

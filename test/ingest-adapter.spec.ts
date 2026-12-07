@@ -113,7 +113,7 @@ const finiteLexical = buildLexicalIndex(FINITE_TERMS);
 /** Fake gazetteer: resolves any non-empty text to `location:resolved` (structured or
  *  unstructured), so the gazetteer-owned location path is exercised without real data. */
 const fakeGazetteer = {
-  resolve: (clauses: { text: string }[], structured?: string, country?: string) => {
+  resolve: (clauses: { text: string }[], structured?: string, country?: string, options?: { foreign?: string }) => {
     const text = structured ?? clauses.map((c) => c.text).join(' ');
     if (!text.trim()) return [];
     return [
@@ -693,18 +693,17 @@ describe('analyzeJobListing (unstructured)', () => {
 
 describe('deriveLocation: cross-country structured field → workplace:abroad', () => {
   // A small synthetic country/place map (opaque to any real locale), behaving like the
-  // real resolver: `country` gates by filtering out mentions whose languageCode differs
-  // (see resolver.ts `resolve()`), so a structured field naming a foreign place resolves
-  // to nothing on the filtered (location) call but is still visible on the unfiltered
-  // (abroad-check) call.
+  // real resolver: `country` is the home country and `foreign: 'keep'` (what ingest
+  // passes) keeps foreign places, so the foreign place is returned as location and the
+  // unfiltered abroad-check call adds workplace:abroad.
   function fakeCountryGazetteer() {
     const places: Record<string, string> = { cluj: 'ro', paris: 'fr', london: 'gb' };
     return {
-      resolve: (clauses: { text: string }[], structured?: string, country?: string) => {
+      resolve: (clauses: { text: string }[], structured?: string, country?: string, options?: { foreign?: string }) => {
         const text = (structured ?? clauses.map((c) => c.text).join(' ')).toLowerCase().trim();
         const cc = places[text];
         if (!cc) return [];
-        if (country && cc !== country) return [];
+        if (country && cc !== country && options?.foreign !== 'keep') return [];
         return [
           {
             canonicalKey: `location:${text}`,
@@ -771,11 +770,11 @@ describe('deriveLocation: ISO country code vs gazetteer country bucket (Estonia 
     lexical: async () => finiteLexical,
     gazetteer: async () =>
       ({
-        resolve: (clauses: { text: string }[], structured?: string, country?: string) => {
+        resolve: (clauses: { text: string }[], structured?: string, country?: string, options?: { foreign?: string }) => {
           const text = (structured ?? clauses.map((c) => c.text).join(' ')).toLowerCase().trim();
           const bucket = bucketOfPlace[text];
           if (!bucket) return [];
-          if (country && bucket !== gazetteerCountryBucket(country)) return [];
+          if (country && bucket !== gazetteerCountryBucket(country) && options?.foreign !== 'keep') return [];
           return [
             {
               canonicalKey: `location:${text}`,
@@ -809,6 +808,39 @@ describe('deriveLocation: ISO country code vs gazetteer country bucket (Estonia 
   it('flags an Estonian place as abroad for a Romanian listing', async () => {
     const matches = await derive('Tallinn', { runtime: isoRuntime(), bucket: 'location', countryCode: 'ro' });
     expect(matches.map((m) => m.canonicalKey)).toEqual(['location:tallinn', 'workplace:abroad']);
+  });
+});
+
+describe('deriveLocation: resolver contract passed by ingest', () => {
+  const recordingRuntime = (calls: unknown[][]): Runtime => ({
+    client: fakeClient,
+    lexical: async () => finiteLexical,
+    gazetteer: async () =>
+      ({
+        resolve: (...args: unknown[]) => {
+          calls.push(args);
+          return [];
+        },
+      }) as any,
+    displayTitles: async () => undefined,
+    collar: async () => undefined,
+    capabilities: async () => undefined,
+  });
+
+  it('passes the home country bucket with foreign keep for a structured field', async () => {
+    const calls: unknown[][] = [];
+    await derive('Berlin', { runtime: recordingRuntime(calls), bucket: 'location', countryCode: 'ee' });
+    const [, , country, options] = calls[0];
+    expect(country).toBe('et');
+    expect(options).toMatchObject({ foreign: 'keep', trustBareForeignCountry: true });
+  });
+
+  it('passes the home country bucket and trusts bare countries for body text', async () => {
+    const calls: unknown[][] = [];
+    await analyzeJobListing('Office in Berlin', { runtime: recordingRuntime(calls), countryCode: 'ee' });
+    const [, , country, options] = calls[0];
+    expect(country).toBe('et');
+    expect(options).toMatchObject({ trustBareForeignCountry: true });
   });
 });
 

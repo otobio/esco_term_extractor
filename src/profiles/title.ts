@@ -120,7 +120,10 @@ export async function resolveTitle(text: string, deps: TitleDeps): Promise<Profi
   // Resolved ahead of the residual so its matched span peels like other modifiers.
   // A hierarchy-inferred term (`evidence[].clause` = "inferred from …") never
   // appeared in the text, so it's excluded from what gets peeled.
-  const locationOptions = { neighbours: deps.neighbours && { ...deps.neighbours, anchors: 'strong' as const } };
+  const locationOptions = {
+    neighbours: deps.neighbours && { ...deps.neighbours, anchors: 'strong' as const },
+    trustBareForeignCountry: true,
+  };
   const locationTerms = gazetteer
     ? await timed(
         () => inferLocation(splitLocationClauses(text, 'text'), countryCode, 'unstructured', locationOptions),

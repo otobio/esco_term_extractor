@@ -543,12 +543,16 @@ async function deriveLocation(
 ): Promise<CanonicalMatch[]> {
   const gaz = await timed(() => opts.runtime.gazetteer(), 'ingest_derive_location_gazetteer');
   if (!gaz) return [];
-  const country = opts.countryCode ?? opts.locale;
-  const resolveOptions = { neighbours: bodyNeighbours(opts.neighbours, mode) };
+  const country = gazetteerCountryBucket(opts.countryCode ?? opts.locale);
+  const resolveOptions = {
+    neighbours: bodyNeighbours(opts.neighbours, mode),
+    foreign: 'keep' as const,
+    trustBareForeignCountry: true,
+  };
   const terms =
     mode === 'structured'
-      ? gaz.resolve([], input, undefined, resolveOptions)
-      : gaz.resolve(splitLocationClauses(input, 'text'), undefined, undefined, resolveOptions);
+      ? gaz.resolve([], input, country, resolveOptions)
+      : gaz.resolve(splitLocationClauses(input, 'text'), undefined, country, resolveOptions);
   const matches: CanonicalMatch[] = terms.map((t) => {
     const span = t.evidence?.[0]?.clause ?? t.displayName;
     return {
