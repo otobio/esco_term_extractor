@@ -36,8 +36,32 @@
  * problem the admin-gating exists to prevent — isLowerSeat is consumed ONLY by
  * enrich()'s pruning step below, never by isAdminSeat/isMajor.
  *
+ * Dominance and duplicates: GeoNames often lists one real town twice (a PPLA2 seat
+ * plus a PPL row, ~1 km apart, same ADM2). Rows sharing country, name AND ADM2 code
+ * are one place and are collapsed (largest population represents them) before the
+ * 3x dominance test. Same-name rows in DIFFERENT ADM2s are different places even
+ * under one parent (measured: 8 of 10 same-parent groups, 10-104 km apart) and are
+ * never merged. build prints the distinct same-parent groups so this stays auditable.
+ *
+ * Key stability: a canonical key is permanent for its sourceId. build reads the previous
+ * dataset and pins its keys (the keys of pruned places stay reserved). A NEW place whose base key is taken is suffixed with
+ * its ADM2 name, then its GeoNames id, never a counter, so it cannot steal an old key.
+ *
+ * Excluded places (EXCLUDED_PLACES_BY_COUNTRY): GeoNames ids kept out on purpose, a stopgap. The lowered EE
+ * floor admitted small places that share a name with an admin seat GeoNames lists at population 0
+ * (a Tallinn "Kose", a Võrumaa "Kose", a second "Liiva") and would out-rank the real seat.
+ * build prints every previously dominant place that lost dominance so new collisions are visible.
+ *
+ * Alias ownership: a GeoNames alternate name that equals ANOTHER place's primary name in
+ * the same country is dropped from a SETTLEMENT alias holder (a village listing "Kuressaare" as an
+ * alternate must not compete with the town Kuressaare). The exact-name owner always wins.
+ * Admin containers keep their aliases (a county's short name vs a same-named town is
+ * separated by the tier cue, e.g. "Saare maakond"). Code-owned aliases
+ * (RECORD_ALIASES_BY_COUNTRY), cross-country aliases and the type-word core are not affected.
+ *
  * CLI:
- *   tsx src/location-store.ts build    --geonames-dir <dir> --altnames <file> --file data/location [--mysql] [--database location_search_engine] [--min-pop 3000]
+ *   tsx src/location-store.ts build    --geonames-dir <dir> --altnames <file> --file data/location [--mysql] [--database location_search_engine]
+ *   (build/check pin every sourceId→key of --previous <dir> (default: --file) and fail if an existing key would move)
  *   tsx src/location-store.ts check    --geonames-dir <dir> --altnames <file> --file data/location   (rebuild in memory, compare checksum to the committed dataset)
  *   tsx src/location-store.ts inputs   write|verify --geonames-dir <dir> --altnames <file>           (SOURCES.json of input SHA-256 hashes)
  *   tsx src/location-store.ts validate --file data/location
@@ -96,7 +120,7 @@ export interface DatasetMeta {
   schemaVersion: number;
   generatedAt: string;
   sources: string;
-  thresholds: { minPopulation: number; dominanceRatio: number };
+  thresholds: { minPopulationByCountry: Record<string, number>; dominanceRatio: number };
   counts: { total: number; byKind: Record<string, number>; surfaces: number; stopwords: number; dominant: number };
   checksum: string;
 }
@@ -184,6 +208,7 @@ export async function readGeonames(dir: string, files: GeonamesCountryFile[] = D
     // job-relevant leaf layer is the populated places (class P), which have clean
     // names + population; their parent is resolved to the ADM1 by admin1_code.
     const adm1 = new Map<string, string>(); // iso.a1 -> geonameid
+    const adm2Names = new Map<string, string>(); // iso.a1.a2 -> name
     const kept: string[][] = [];
     for (const line of text.split('\n')) {
       if (!line) continue;
@@ -193,7 +218,8 @@ export async function readGeonames(dir: string, files: GeonamesCountryFile[] = D
       if (fclass === 'A' && fcode === 'ADM1') {
         kept.push(c);
         adm1.set(`${cf.iso}.${c[10]}`, c[0]);
-      } else if (fclass === 'P') kept.push(c);
+      } else if (fclass === 'A' && fcode === 'ADM2') adm2Names.set(`${cf.iso}.${c[10]}.${c[11]}`, c[1]);
+      else if (fclass === 'P') kept.push(c);
     }
     for (const c of kept) {
       const [gid, name, ascii, alt, lat, lng, fclass, fcode, , , a1] = c;
@@ -220,6 +246,8 @@ export async function readGeonames(dir: string, files: GeonamesCountryFile[] = D
         is_lower_seat: /^PPLA\d+$/.test(fcode) ? '1' : '0', // lower-order seat; see module doc
         alternate_names: JSON.stringify([...new Set(alts)].slice(0, 12)),
         geonames_ascii: ascii,
+        admin2_code: c[11] ?? '',
+        admin2_name: fclass === 'P' ? (adm2Names.get(`${cf.iso}.${a1}.${c[11]}`) ?? '') : '',
         latitude: lat,
         longitude: lng,
         geonames_id: gid,
@@ -417,6 +445,8 @@ export interface ColumnMap {
   lat: string;
   lng: string;
   geonamesId: string;
+  admin2Code: string;
+  admin2Name: string;
 }
 export const DEFAULT_COLUMNS: ColumnMap = {
   id: 'id',
@@ -432,6 +462,8 @@ export const DEFAULT_COLUMNS: ColumnMap = {
   lat: 'latitude',
   lng: 'longitude',
   geonamesId: 'geonames_id',
+  admin2Code: 'admin2_code',
+  admin2Name: 'admin2_name',
 };
 export const DEFAULT_KIND_MAP: Record<string, LocationKind> = {
   country: 'country',
@@ -474,6 +506,11 @@ const RECORD_ALIASES_BY_COUNTRY: Record<string, Record<string, string[]>> = {
   },
 };
 
+/** GeoNames ids (= sourceId) left out of the dataset; see the module doc. */
+const EXCLUDED_PLACES_BY_COUNTRY: Record<string, ReadonlySet<string>> = {
+  et: new Set(['591076', '794296', '590644']),
+};
+
 /** Drop a leading/trailing admin type-word token to expose the bare core name
  *  ("Delta State"→"delta", "Csongrád megye"→"csongrad"). Returns a normalized core. */
 function stripTypeWord(name: string, words: ReadonlySet<string>): string {
@@ -493,10 +530,12 @@ export const DEFAULT_COMMON_WORDS: Record<string, ReadonlySet<string>> = {
 export interface EnrichConfig {
   columns?: Partial<ColumnMap>;
   kindMap?: Record<string, LocationKind>;
-  minPopulation?: number;
+  minPopulationByCountry?: Record<string, number>;
   dominanceRatio?: number;
   commonWords?: Record<string, ReadonlySet<string>>;
   adminTypeWords?: Record<string, Partial<Record<LocationKind, string[]>>>;
+  /** sourceId → canonical key from the previously published dataset; those keys never move or get reused. */
+  previousKeys?: ReadonlyMap<string, string>;
 }
 export interface EnrichReport {
   read: number;
@@ -509,6 +548,12 @@ export interface EnrichReport {
   /** Lower-tier admin seats (county/commune/district) kept despite no reliable
    *  population figure — a data gap, not a verified-empty place. See enrich(). */
   rescuedUnknownPopulationSeats: number;
+  /** Same-name rows inside one ADM2 collapsed to a single place for dominance. */
+  mergedDuplicates: number;
+  /** Same-name, same-parent groups left distinct (different or unknown ADM2): audit these. */
+  sameParentDistinct: string[];
+  /** GeoNames alternate names dropped because another place in the country owns that exact primary name. */
+  aliasSurfacesDropped: number;
 }
 
 interface Interim {
@@ -525,6 +570,8 @@ interface Interim {
   lat: number | null;
   lng: number | null;
   geonamesId: string | null;
+  admin2Code: string;
+  admin2Name: string;
   depth: number;
   key: string;
   parentKey: string | null;
@@ -533,11 +580,43 @@ interface Interim {
 const slugify = (s: string): string => normalizeText(s).replace(/\s+/g, '_') || 'x';
 const usableSurface = (norm: string): boolean => norm.length >= 3 && !/^\d+$/.test(norm);
 
+export const DEFAULT_MIN_POPULATION = 3000;
+
+/** Per-locale population floors: small countries keep every settlement with a recorded population. */
+export const DEFAULT_MIN_POPULATION_BY_COUNTRY: Record<string, number> = { lv: 1, lt: 1, et: 200 };
+
+function pushTo<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}
+
+function collapseWithinAdmin2(members: Interim[]): Interim[] {
+  const best = new Map<string, Interim>();
+  const loose: Interim[] = [];
+  for (const it of members) {
+    if (!it.admin2Code) {
+      loose.push(it);
+      continue;
+    }
+    const cur = best.get(it.admin2Code);
+    if (!cur) {
+      best.set(it.admin2Code, it);
+      continue;
+    }
+    const itPop = it.population ?? 0;
+    const curPop = cur.population ?? 0;
+    const wins = itPop > curPop || (itPop === curPop && it.sourceId.localeCompare(cur.sourceId, undefined, { numeric: true }) < 0);
+    if (wins) best.set(it.admin2Code, it);
+  }
+  return [...best.values(), ...loose];
+}
+
 /** Pure: raw rows → validated, pruned, enriched records + a report. */
 export function enrich(raw: RawRow[], cfg: EnrichConfig = {}): { records: LocationRecord[]; report: EnrichReport } {
   const col = { ...DEFAULT_COLUMNS, ...cfg.columns };
   const kindMap = cfg.kindMap ?? DEFAULT_KIND_MAP;
-  const minPop = cfg.minPopulation ?? 3000;
+  const minPopByCountry = cfg.minPopulationByCountry ?? DEFAULT_MIN_POPULATION_BY_COUNTRY;
   const ratio = cfg.dominanceRatio ?? 3;
   const typeWords = cfg.adminTypeWords ?? ADMIN_TYPE_WORDS;
   const commonWords = cfg.commonWords ?? DEFAULT_COMMON_WORDS;
@@ -557,11 +636,14 @@ export function enrich(raw: RawRow[], cfg: EnrichConfig = {}): { records: Locati
       lat: asNum(r[col.lat]),
       lng: asNum(r[col.lng]),
       geonamesId: asStr(r[col.geonamesId]) || null,
+      admin2Code: asStr(r[col.admin2Code]),
+      admin2Name: asStr(r[col.admin2Name]),
       depth: 0,
       key: '',
       parentKey: null,
     }))
-    .filter((it) => it.sourceId && it.name);
+    .filter((it) => it.sourceId && it.name)
+    .filter((it) => !EXCLUDED_PLACES_BY_COUNTRY[it.countryCode]?.has(it.sourceId));
 
   const bySource = new Map<string, Interim>(items.map((it) => [it.sourceId, it]));
 
@@ -594,7 +676,7 @@ export function enrich(raw: RawRow[], cfg: EnrichConfig = {}): { records: Locati
   for (const it of items) {
     const populationUnknown = it.population == null || it.population === 0;
     const rescued = it.isLowerSeat && populationUnknown;
-    if (CONTAINER_KINDS.has(it.kind) || it.isCapital || it.isSeat || rescued || (it.population ?? 0) >= minPop) {
+    if (CONTAINER_KINDS.has(it.kind) || it.isCapital || it.isSeat || rescued || (it.population ?? 0) >= (minPopByCountry[it.countryCode] ?? DEFAULT_MIN_POPULATION)) {
       keep.add(it.sourceId);
       if (rescued && !it.isSeat && !it.isCapital && !CONTAINER_KINDS.has(it.kind)) rescuedUnknownPopulationSeats++;
     } else prunedSettlements++;
@@ -612,32 +694,54 @@ export function enrich(raw: RawRow[], cfg: EnrichConfig = {}): { records: Locati
   const kept = items.filter((it) => keep.has(it.sourceId));
 
   // canonical keys + parent wiring
-  const used = new Map<string, number>();
+  const groups = new Map<string, Interim[]>();
+  for (const it of kept) pushTo(groups, `${it.countryCode}|${normalizeText(it.name)}`, it);
+
+  const previousKeys = cfg.previousKeys ?? new Map<string, string>();
+  const pinned = new Map<string, string>();
   for (const it of kept) {
+    const previous = previousKeys.get(it.sourceId);
+    if (previous) pinned.set(it.sourceId, previous);
+  }
+
+  const used = new Set<string>(previousKeys.values());
+  const baseKeyOf = (it: Interim): string => {
     const parent = it.parentSourceId ? bySource.get(it.parentSourceId) : undefined;
     const base =
       CONTAINER_KINDS.has(it.kind) || !parent ? slugify(it.name) : `${slugify(it.name)}_${slugify(parent.name)}`;
-    let key = `location:depth${it.depth}:${base}`;
-    const n = used.get(key);
-    if (n !== undefined) {
-      used.set(key, n + 1);
-      key = `${key}_${n + 1}`;
-    } else used.set(key, 0);
+    return `location:depth${it.depth}:${base}`;
+  };
+  const assigned = new Set<string>();
+  for (const it of kept) {
+    const key = pinned.get(it.sourceId);
+    if (!key || assigned.has(key)) continue;
     it.key = key;
+    assigned.add(key);
+  }
+  for (const it of kept) {
+    if (it.key) continue;
+    const base = baseKeyOf(it);
+    const candidates = [base, it.admin2Name && `${base}_${slugify(it.admin2Name)}`, it.geonamesId && `${base}_${it.geonamesId}`, `${base}_${it.sourceId}`];
+    const key = candidates.find((c): c is string => !!c && !used.has(c) && !assigned.has(c))!;
+    it.key = key;
+    assigned.add(key);
   }
   for (const it of kept)
     it.parentKey = it.parentSourceId && keep.has(it.parentSourceId) ? bySource.get(it.parentSourceId)!.key : null;
 
   // dominance per (country, normalized name)
-  const groups = new Map<string, Interim[]>();
-  for (const it of kept) {
-    const g = `${it.countryCode}|${normalizeText(it.name)}`;
-    (groups.get(g) ?? groups.set(g, []).get(g)!).push(it);
-  }
   const dominantOf = new Set<string>();
   let dominantGroups = 0;
   let ambiguousGroups = 0;
-  for (const g of groups.values()) {
+  let mergedDuplicates = 0;
+  const sameParentDistinct: string[] = [];
+  for (const members of groups.values()) {
+    const g = collapseWithinAdmin2(members);
+    mergedDuplicates += members.length - g.length;
+    const byParent = new Map<string | null, Interim[]>();
+    for (const it of g) pushTo(byParent, it.parentKey, it);
+    for (const sameParent of byParent.values())
+      if (sameParent.length > 1) sameParentDistinct.push(`${sameParent[0].countryCode}|${sameParent[0].name}|${sameParent[0].parentKey}`);
     if (g.length === 1) {
       dominantOf.add(g[0].sourceId);
       continue;
@@ -651,8 +755,22 @@ export function enrich(raw: RawRow[], cfg: EnrichConfig = {}): { records: Locati
     } else ambiguousGroups++;
   }
 
+  const primaryOwners = new Map<string, Set<string>>();
+  for (const it of kept) {
+    if (it.kind !== 'settlement') continue;
+    const k = `${it.countryCode}|${normalizeText(it.name)}`;
+    const owners = primaryOwners.get(k);
+    if (owners) owners.add(it.sourceId);
+    else primaryOwners.set(k, new Set([it.sourceId]));
+  }
+  const ownedByAnotherPlace = (it: Interim, alias: string): boolean => {
+    const owners = primaryOwners.get(`${it.countryCode}|${normalizeText(alias)}`);
+    return owners !== undefined && [...owners].some((id) => id !== it.sourceId);
+  };
+
   // surfaces (typed) + stopword + final records
   let stopwords = 0;
+  let aliasSurfacesDropped = 0;
   const records: LocationRecord[] = kept
     .map((it) => {
       const seen = new Set<string>();
@@ -671,7 +789,13 @@ export function enrich(raw: RawRow[], cfg: EnrichConfig = {}): { records: Locati
       const appendWords = ctryWords.length ? ctryWords : engWords;
       add(it.name, 'native');
       if (core && core !== normalizeText(it.name)) add(core, 'alt'); // bare core, e.g. "delta"
-      for (const a of it.alts) add(a, 'alt');
+      for (const a of it.alts) {
+        if (it.kind === 'settlement' && !seen.has(normalizeText(a)) && ownedByAnotherPlace(it, a)) {
+          aliasSurfacesDropped++;
+          continue;
+        }
+        add(a, 'alt');
+      }
       for (const a of extraAliases) add(a, 'alt');
       for (const w of appendWords) {
         add(`${core} ${w}`, 'typeword');
@@ -715,6 +839,9 @@ export function enrich(raw: RawRow[], cfg: EnrichConfig = {}): { records: Locati
       dominantGroups,
       ambiguousGroups,
       rescuedUnknownPopulationSeats,
+      mergedDuplicates,
+      sameParentDistinct,
+      aliasSurfacesDropped,
     },
   };
 }
@@ -802,6 +929,25 @@ export function validate(records: LocationRecord[]): Issue[] {
     } else if (r.kind !== 'country') issues.push({ key: r.key, problem: 'non-country has no parent' });
   }
   return issues;
+}
+
+export function keyStabilityIssues(previous: LocationRecord[], next: LocationRecord[]): Issue[] {
+  const nextByKey = new Map(next.map((r) => [r.key, r]));
+  const issues: Issue[] = [];
+  for (const old of previous) {
+    const now = nextByKey.get(old.key);
+    if (now && now.sourceId !== old.sourceId) issues.push({ key: old.key, problem: `key moved from source ${old.sourceId} to ${now.sourceId}` });
+  }
+  return issues;
+}
+
+export function lostDominance(previous: LocationRecord[], next: LocationRecord[]): string[] {
+  const nextBySource = new Map(next.map((r) => [r.sourceId, r]));
+  return previous.filter((r) => r.dominant && nextBySource.get(r.sourceId)?.dominant === false).map((r) => r.key);
+}
+
+export function previousKeyMap(previous: LocationRecord[]): Map<string, string> {
+  return new Map(previous.map((r) => [r.sourceId, r.key]));
 }
 
 // ───────────────────────────────────────────────────────────── MySQL sink (store)
@@ -938,6 +1084,7 @@ interface BuildOptions {
   geonamesDir: string;
   altnamesPath: string | undefined;
   thresholds: DatasetMeta['thresholds'];
+  previousKeys?: ReadonlyMap<string, string>;
 }
 
 async function sha256File(path: string): Promise<string> {
@@ -1022,7 +1169,7 @@ async function buildRecords(opts: BuildOptions): Promise<{ records: LocationReco
   const collisions = reportCollisions(countries, placeSurfaces(raw));
   console.log(`country/place surface collisions: ${collisions.length}`);
   for (const line of collisions) console.log(`  ${line}`);
-  return enrich(raw, opts.thresholds);
+  return enrich(raw, { ...opts.thresholds, previousKeys: opts.previousKeys });
 }
 
 function jsonlOf(records: LocationRecord[]): string {
@@ -1042,12 +1189,12 @@ async function main(): Promise<void> {
       mysql: { type: 'boolean', default: false },
       database: { type: 'string', default: 'location_search_engine' },
       file: { type: 'string' },
-      'min-pop': { type: 'string', default: '3000' },
+      previous: { type: 'string' },
       'dominance-ratio': { type: 'string', default: '3' },
     },
   });
   const cmd = positionals[0] ?? 'build';
-  const thresholds = { minPopulation: Number(values['min-pop']), dominanceRatio: Number(values['dominance-ratio']) };
+  const thresholds = { minPopulationByCountry: DEFAULT_MIN_POPULATION_BY_COUNTRY, dominanceRatio: Number(values['dominance-ratio']) };
 
   if (cmd === 'inputs') {
     const geonamesDir = values['geonames-dir'];
@@ -1071,8 +1218,15 @@ async function main(): Promise<void> {
     if (changed === null) console.log(`⚠ no ${INPUTS_FILE} in ${geonamesDir}; input provenance unverified (run: inputs write)`);
     else if (changed.length) console.log(`⚠ inputs differ from ${INPUTS_FILE}: ${changed.join(', ')}`);
 
-    console.log(`Importing GeoNames from ${geonamesDir} → enrich (Jobs profile) …`);
-    const { records, report } = await buildRecords({ geonamesDir, altnamesPath: values.altnames, thresholds });
+    const previous = await loadFile(values.previous ?? values.file).then((d) => d.records, () => []);
+    console.log(`Importing GeoNames from ${geonamesDir} → enrich (Jobs profile); pinning ${previous.length} previous keys …`);
+    const { records, report } = await buildRecords({ geonamesDir, altnamesPath: values.altnames, thresholds, previousKeys: previousKeyMap(previous) });
+    const moved = keyStabilityIssues(previous, records);
+    if (moved.length) {
+      console.log(`✗ ${moved.length} existing keys now point to a different place (first 10): ${JSON.stringify(moved.slice(0, 10))}`);
+      process.exitCode = 1;
+      return;
+    }
     const jsonl = jsonlOf(records);
 
     if (cmd === 'check') {
@@ -1084,12 +1238,18 @@ async function main(): Promise<void> {
     }
 
     const meta = buildMeta(records, datasetSources(), thresholds, jsonl);
+    const lost = lostDominance(previous, records);
+    console.log(`previously dominant places that are no longer dominant (audit): ${lost.length}`);
+    for (const k of lost) console.log(`  lost dominance: ${k}`);
     console.log(
       `read ${report.read} · kept ${report.kept} · pruned ${report.prunedSettlements} · orphans ${report.orphans} · rescued (unknown-population admin seats) ${report.rescuedUnknownPopulationSeats}`,
     );
     console.log(
       `surfaces ${meta.counts.surfaces} · stopwords ${report.stopwords} · dominant groups ${report.dominantGroups} · still-ambiguous ${report.ambiguousGroups}`,
     );
+    console.log(`same-name rows merged within one ADM2: ${report.mergedDuplicates} · same-name same-parent groups kept distinct (audit): ${report.sameParentDistinct.length}`);
+    for (const g of report.sameParentDistinct) console.log(`  distinct: ${g}`);
+    console.log(`alias surfaces dropped (owned as primary name by another place): ${report.aliasSurfacesDropped}`);
     console.log(`by kind: ${JSON.stringify(meta.counts.byKind)}`);
     const issues = validate(records);
     console.log(

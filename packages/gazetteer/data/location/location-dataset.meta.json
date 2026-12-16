@@ -1,21 +1,25 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-07T08:51:15.027Z",
+  "generatedAt": "2026-12-16T11:03:41.261Z",
   "sources": "geonames:RO,NG,HU,EE,LV,LT+countryInfo",
   "thresholds": {
-    "minPopulation": 3000,
+    "minPopulationByCountry": {
+      "lv": 1,
+      "lt": 1,
+      "et": 200
+    },
     "dominanceRatio": 3
   },
   "counts": {
-    "total": 4002,
+    "total": 4739,
     "byKind": {
       "country": 252,
-      "settlement": 3583,
+      "settlement": 4320,
       "admin1": 167
     },
-    "surfaces": 11965,
+    "surfaces": 14122,
     "stopwords": 3,
-    "dominant": 3653
+    "dominant": 4363
   },
-  "checksum": "a25101830343b29c7785641389d6bbdee20f04f54da319f92315cd7e0cc63795"
+  "checksum": "8f1897a041c1d19e9c23f03a638c50c49e09050ce001f0aa7e59c4c70bd8fe86"
 }

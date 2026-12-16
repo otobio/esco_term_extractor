@@ -185,7 +185,7 @@ Status: **built for RO and HU.** `unitTier` in `src/boundaries/countries.ts` (OS
 
 ### Facts
 
-- The loader (`readGeonames`) keeps only ADM1 and GeoNames class P. ADM2+ rows are dropped. `enrich` then prunes settlements below `--min-pop 3000` unless they are containers, the capital, a seat (`isSeat`), or a lower seat (PPLAn) with unknown population.
+- The loader (`readGeonames`) keeps only ADM1 and GeoNames class P. ADM2+ rows are dropped. `enrich` then prunes settlements below the per-country floor (`DEFAULT_MIN_POPULATION_BY_COUNTRY`, 3000 when a country has no entry) unless they are containers, the capital, a seat (`isSeat`), or a lower seat (PPLAn) with unknown population.
 - So depth 2 is not uniform. RO depth 2 is effectively one point per commune seat (names equal a GeoNames ADM2 commune for 1718/1834, 1610/1615 PPLA2 seats). NG is partial (340/926, LGA seats named differently, e.g. Aba North). HU, EE, LV, LT hold towns or municipality seats.
 - RO OSM level 8 has 3,386 units including foreign border units. The own tag `place:ro` filters to 3,180 communes; 3,179 assemble into polygons (one ring unclosed). Adjacency exists for all 3,179.
 - Name join is wrong for this tier: commune names repeat across counties. Geometry join (place point inside commune polygon) resolves it, including diacritic variants a regex missed (Oraş and others).
@@ -195,7 +195,7 @@ Status: **built for RO and HU.** `unitTier` in `src/boundaries/countries.ts` (OS
 
 - **Merge only, no new place rows.** New keys would collide with existing keys and add noise. Unit data may only enrich existing places.
 - **Separate `unitPopulation` field** (summed GeoNames P population inside the commune), used only for the keep decision. `population` is untouched because it drives prominence and dominance.
-- **Keep rule extension:** keep or rescue the commune seat when `unitPopulation` >= 3000. Measured effect: about 642 places added, which lifts communes that crossed 3k recently. `--min-pop 3000` stays the single threshold.
+- **Keep rule extension:** keep or rescue the commune seat when `unitPopulation` >= 3000. Measured effect: about 642 places added, which lifts communes that crossed 3k recently. 3000 stays the default floor.
 - **Carrier of a commune:** the same-name place, else the largest place in the polygon.
 - **Graph projection:** project the commune border graph onto carrier places. Communes without a carrier remain transit nodes so hops count communes.
 

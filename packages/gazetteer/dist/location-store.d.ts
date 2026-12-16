@@ -30,7 +30,7 @@ export interface DatasetMeta {
     generatedAt: string;
     sources: string;
     thresholds: {
-        minPopulation: number;
+        minPopulationByCountry: Record<string, number>;
         dominanceRatio: number;
     };
     counts: {
@@ -120,6 +120,8 @@ export interface ColumnMap {
     lat: string;
     lng: string;
     geonamesId: string;
+    admin2Code: string;
+    admin2Name: string;
 }
 export declare const DEFAULT_COLUMNS: ColumnMap;
 export declare const DEFAULT_KIND_MAP: Record<string, LocationKind>;
@@ -130,10 +132,12 @@ export declare const DEFAULT_COMMON_WORDS: Record<string, ReadonlySet<string>>;
 export interface EnrichConfig {
     columns?: Partial<ColumnMap>;
     kindMap?: Record<string, LocationKind>;
-    minPopulation?: number;
+    minPopulationByCountry?: Record<string, number>;
     dominanceRatio?: number;
     commonWords?: Record<string, ReadonlySet<string>>;
     adminTypeWords?: Record<string, Partial<Record<LocationKind, string[]>>>;
+    /** sourceId → canonical key from the previously published dataset; those keys never move or get reused. */
+    previousKeys?: ReadonlyMap<string, string>;
 }
 export interface EnrichReport {
     read: number;
@@ -146,7 +150,16 @@ export interface EnrichReport {
     /** Lower-tier admin seats (county/commune/district) kept despite no reliable
      *  population figure — a data gap, not a verified-empty place. See enrich(). */
     rescuedUnknownPopulationSeats: number;
+    /** Same-name rows inside one ADM2 collapsed to a single place for dominance. */
+    mergedDuplicates: number;
+    /** Same-name, same-parent groups left distinct (different or unknown ADM2): audit these. */
+    sameParentDistinct: string[];
+    /** GeoNames alternate names dropped because another place in the country owns that exact primary name. */
+    aliasSurfacesDropped: number;
 }
+export declare const DEFAULT_MIN_POPULATION = 3000;
+/** Per-locale population floors: small countries keep every settlement with a recorded population. */
+export declare const DEFAULT_MIN_POPULATION_BY_COUNTRY: Record<string, number>;
 /** Pure: raw rows → validated, pruned, enriched records + a report. */
 export declare function enrich(raw: RawRow[], cfg?: EnrichConfig): {
     records: LocationRecord[];
@@ -162,6 +175,9 @@ export interface Issue {
     problem: string;
 }
 export declare function validate(records: LocationRecord[]): Issue[];
+export declare function keyStabilityIssues(previous: LocationRecord[], next: LocationRecord[]): Issue[];
+export declare function lostDominance(previous: LocationRecord[], next: LocationRecord[]): string[];
+export declare function previousKeyMap(previous: LocationRecord[]): Map<string, string>;
 export interface MysqlSink {
     host?: string;
     port?: number;
