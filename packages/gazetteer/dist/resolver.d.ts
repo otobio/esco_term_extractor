@@ -14,6 +14,8 @@
  *   trusted only if it's a major/container place, a "primary seat" (a leaf named
  *   like its own coarser ancestor — Iași, Tartu), or corroborated by an ancestor
  *   container appearing elsewhere in the text.
+ * - A foreign country directly after a locale preposition ("based in Uganda") is a trusted mention
+ *   unless the preposition is negated or the country name is also a common word.
  * - `disambiguate()` first checks per-locale depth-shape templates ({@link
  *   SpecificityTemplate} in patterns.ts): a duplicate-name ancestor/descendant
  *   collision resolves to the more specific place once its own coarser ancestor
@@ -34,6 +36,7 @@
  *   `maxPerBucket` (a unit can border ten others) — the cap bounds direct and
  *   hierarchy terms only. A neighbour that is itself a direct or inferred match keeps
  *   that stronger term instead.
+ * - A tier-cue word beside another matched token is the cue itself, never a place of that name.
  * - A tier cue ("jud.", "megye", "maakond", "State") written directly before or after
  *   a matched span restricts that mention to the cued depth of the cue's own country
  *   (`GazetteerConfig.tierCues`). The explicit tier statement also stands in for the
@@ -70,6 +73,10 @@ export interface GazetteerConfig {
     specificityTemplates: ReadonlyMap<SupportedLanguage, readonly SpecificityTemplate[]>;
     tierCues: ReadonlyMap<SupportedLanguage, ReadonlyMap<string, number>>;
     commonWordCountries: ReadonlySet<string>;
+    countryPrepositions: ReadonlyMap<SupportedLanguage, {
+        phrases: ReadonlyMap<number, ReadonlySet<string>>;
+        negators: ReadonlySet<string>;
+    }>;
 }
 export declare const GAZETTEER_CONFIG: GazetteerConfig;
 export declare class GazetteerResolver {
@@ -82,6 +89,8 @@ export declare class GazetteerResolver {
     private neighbourAnchor;
     displayTitleForKey(key: string): string | null;
     private scanSpans;
+    private followsCountryPreposition;
+    private isCueBesideMatch;
     private cuedIdxs;
     private scanSubdivisions;
     private accept;

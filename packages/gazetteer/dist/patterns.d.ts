@@ -44,6 +44,14 @@ export interface LocalePatterns {
         depth: number;
         words: string[];
     }[];
+    /** Job-location phrases that, directly before a foreign country name, make a bare
+     *  mention a real location ("based in Uganda"); `negators` directly before the phrase
+     *  cancel it ("not based in Uganda"). A bare "in" is not enough: "clients in Uganda"
+     *  is not a job location. Normalized, per locale: phrasing differs by language. */
+    countryPrepositions?: {
+        phrases: string[];
+        negators: string[];
+    };
 }
 /**
  * Depth-shape rule for a duplicate-name collision between a place and its own
@@ -85,6 +93,10 @@ export declare const COMMON_WORD_COUNTRIES: ReadonlySet<string>;
 /** language -> normalized cue word -> admin depth it selects (per locale: the same
  *  word can name different tiers in different countries). */
 export declare const TIER_CUES: ReadonlyMap<SupportedLanguage, ReadonlyMap<string, number>>;
+export declare const COUNTRY_PREPOSITIONS: ReadonlyMap<SupportedLanguage, {
+    phrases: ReadonlyMap<number, ReadonlySet<string>>;
+    negators: ReadonlySet<string>;
+}>;
 /** language -> its opted-in specificity templates (per-locale, not merged flat —
  *  depth semantics differ by country, so a template must only apply to its own). */
 export declare const SPECIFICITY_TEMPLATES: ReadonlyMap<SupportedLanguage, readonly SpecificityTemplate[]>;

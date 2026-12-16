@@ -14,6 +14,8 @@
  *   trusted only if it's a major/container place, a "primary seat" (a leaf named
  *   like its own coarser ancestor — Iași, Tartu), or corroborated by an ancestor
  *   container appearing elsewhere in the text.
+ * - A foreign country directly after a locale preposition ("based in Uganda") is a trusted mention
+ *   unless the preposition is negated or the country name is also a common word.
  * - `disambiguate()` first checks per-locale depth-shape templates ({@link
  *   SpecificityTemplate} in patterns.ts): a duplicate-name ancestor/descendant
  *   collision resolves to the more specific place once its own coarser ancestor
@@ -34,6 +36,7 @@
  *   `maxPerBucket` (a unit can border ten others) — the cap bounds direct and
  *   hierarchy terms only. A neighbour that is itself a direct or inferred match keeps
  *   that stronger term instead.
+ * - A tier-cue word beside another matched token is the cue itself, never a place of that name.
  * - A tier cue ("jud.", "megye", "maakond", "State") written directly before or after
  *   a matched span restricts that mention to the cued depth of the cue's own country
  *   (`GazetteerConfig.tierCues`). The explicit tier statement also stands in for the
@@ -47,7 +50,7 @@
  *   can supply synthetic data without coupling to real locale data.
  */
 import { normalizeText, words } from './normalize.js';
-import { COMMON_WORD_COUNTRIES, DISTRICT_ORDINAL, SPECIFICITY_TEMPLATES, STOP_NAMES, SUBDIVISIONS, TIER_CUES } from './patterns.js';
+import { COMMON_WORD_COUNTRIES, COUNTRY_PREPOSITIONS, DISTRICT_ORDINAL, SPECIFICITY_TEMPLATES, STOP_NAMES, SUBDIVISIONS, TIER_CUES } from './patterns.js';
 export const GAZETTEER_CONFIG = {
     maxPerBucket: 8,
     fuzzyMinLen: 5,
@@ -60,6 +63,7 @@ export const GAZETTEER_CONFIG = {
     specificityTemplates: SPECIFICITY_TEMPLATES,
     tierCues: TIER_CUES,
     commonWordCountries: COMMON_WORD_COUNTRIES,
+    countryPrepositions: COUNTRY_PREPOSITIONS,
 };
 const MAX_NGRAM = 5;
 function baseName(displayName) {
@@ -220,14 +224,18 @@ export class GazetteerResolver {
                 const span = toks.slice(i, i + n).join(' ');
                 if (n === 1 && source === 'text' && this.cfg.stopNames.has(span))
                     continue;
+                if (n === 1 && source === 'text' && this.isCueBesideMatch(toks, i))
+                    continue;
                 const idxs = this.gaz.exact(span);
                 if (idxs.length) {
                     const cued = source === 'text' ? this.cuedIdxs(idxs, toks[i - 1], toks[i + n], countryCode) : [];
                     const cueInSpan = n > 1 && toks.slice(i, i + n).some((w) => CUE_WORDS.has(w));
                     if (cued.length)
                         out.push({ idxs: cued, spanWords: n, fuzzy: false, source, text: span, cued: true });
-                    else
-                        out.push({ idxs, spanWords: n, fuzzy: false, source, text: span, ...(cueInSpan && { cueInSpan }) });
+                    else {
+                        const prepositionCued = source === 'text' && this.followsCountryPreposition(toks, i, countryCode);
+                        out.push({ idxs, spanWords: n, fuzzy: false, source, text: span, ...(cueInSpan && { cueInSpan }), ...(prepositionCued && { prepositionCued }) });
+                    }
                     i += n;
                     matched = true;
                     break;
@@ -242,6 +250,25 @@ export class GazetteerResolver {
                 i += 1;
             }
         }
+    }
+    followsCountryPreposition(toks, i, countryCode) {
+        const rule = countryCode === undefined ? undefined : this.cfg.countryPrepositions.get(countryCode);
+        if (!rule)
+            return false;
+        for (const [n, phrases] of rule.phrases) {
+            if (i < n || !phrases.has(toks.slice(i - n, i).join(' ')))
+                continue;
+            const before = toks[i - n - 1];
+            if (before === undefined || !rule.negators.has(before))
+                return true;
+        }
+        return false;
+    }
+    isCueBesideMatch(toks, i) {
+        if (!CUE_WORDS.has(toks[i]))
+            return false;
+        const neighbours = [toks[i - 1], toks[i + 1]];
+        return neighbours.some((w) => w !== undefined && !CUE_WORDS.has(w) && this.gaz.exact(w).length > 0);
     }
     cuedIdxs(idxs, before, after, countryCode) {
         const selections = [];
@@ -296,6 +323,8 @@ export class GazetteerResolver {
             return true;
         const trustsBareMentions = options.trustBareForeignCountry === true;
         const isCommonWordCountry = this.cfg.commonWordCountries.has(place.canonicalKey);
+        if (m.prepositionCued && !isCommonWordCountry)
+            return true;
         return trustsBareMentions && !isCommonWordCountry;
     }
     isPrimarySeat(idx) {

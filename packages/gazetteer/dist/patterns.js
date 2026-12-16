@@ -10,6 +10,7 @@ export const TEMPLATE_CITY_COUNTRY = specificityTemplate('city_country', '{DEPTH
 // --------------------------------------------------------------------------- RO
 const RO = {
     language: 'ro',
+    countryPrepositions: { phrases: ['cu sediul in', 'locatia in', 'locatie in', 'pozitie in', 'munca in'], negators: ['nu', 'fara', 'nici'] },
     tierCues: [
         { depth: 0, words: ['country', 'tara'] },
         { depth: 1, words: ['judet', 'judetul', 'judetului', 'jud', 'county'] },
@@ -184,6 +185,7 @@ const ET = {
 // free-text mention is not a location signal (a corroborated one still resolves).
 const NG = {
     language: 'ng',
+    countryPrepositions: { phrases: ['based in', 'located in', 'location in', 'position in', 'work in', 'working in'], negators: ['not', 'no'] },
     tierCues: [
         { depth: 0, words: ['country'] },
         { depth: 1, words: ['state'] },
@@ -224,6 +226,22 @@ export const COMMON_WORD_COUNTRIES = new Set(['jordan', 'chad', 'turkey', 'georg
 export const TIER_CUES = new Map(LOCALE_PATTERNS.map((l) => [
     l.language,
     new Map((l.tierCues ?? []).flatMap(({ depth, words }) => words.map((w) => [w, depth]))),
+]));
+function phrasesByLength(phrases) {
+    const byLength = new Map();
+    for (const phrase of phrases) {
+        const n = phrase.split(' ').length;
+        const set = byLength.get(n);
+        if (set)
+            set.add(phrase);
+        else
+            byLength.set(n, new Set([phrase]));
+    }
+    return byLength;
+}
+export const COUNTRY_PREPOSITIONS = new Map(LOCALE_PATTERNS.filter((l) => l.countryPrepositions).map((l) => [
+    l.language,
+    { phrases: phrasesByLength(l.countryPrepositions.phrases), negators: new Set(l.countryPrepositions.negators) },
 ]));
 /** language -> its opted-in specificity templates (per-locale, not merged flat —
  *  depth semantics differ by country, so a template must only apply to its own). */

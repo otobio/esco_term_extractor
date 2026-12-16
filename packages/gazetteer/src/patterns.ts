@@ -39,6 +39,11 @@ export interface LocalePatterns {
    *  that cannot also be the place's own distinguishing name belong here (LV
    *  "novads" is excluded: state cities and municipalities share names). */
   tierCues?: { depth: number; words: string[] }[];
+  /** Job-location phrases that, directly before a foreign country name, make a bare
+   *  mention a real location ("based in Uganda"); `negators` directly before the phrase
+   *  cancel it ("not based in Uganda"). A bare "in" is not enough: "clients in Uganda"
+   *  is not a job location. Normalized, per locale: phrasing differs by language. */
+  countryPrepositions?: { phrases: string[]; negators: string[] };
 }
 
 /**
@@ -80,6 +85,7 @@ export const TEMPLATE_CITY_COUNTRY = specificityTemplate('city_country', '{DEPTH
 // --------------------------------------------------------------------------- RO
 const RO: LocalePatterns = {
   language: 'ro',
+  countryPrepositions: { phrases: ['cu sediul in', 'locatia in', 'locatie in', 'pozitie in', 'munca in'], negators: ['nu', 'fara', 'nici'] },
   tierCues: [
     { depth: 0, words: ['country', 'tara'] },
     { depth: 1, words: ['judet', 'judetul', 'judetului', 'jud', 'county'] },
@@ -259,6 +265,7 @@ const ET: LocalePatterns = {
 // free-text mention is not a location signal (a corroborated one still resolves).
 const NG: LocalePatterns = {
   language: 'ng',
+  countryPrepositions: { phrases: ['based in', 'located in', 'location in', 'position in', 'work in', 'working in'], negators: ['not', 'no'] },
   tierCues: [
     { depth: 0, words: ['country'] },
     { depth: 1, words: ['state'] },
@@ -315,6 +322,25 @@ export const TIER_CUES: ReadonlyMap<SupportedLanguage, ReadonlyMap<string, numbe
     new Map((l.tierCues ?? []).flatMap(({ depth, words }) => words.map((w) => [w, depth] as const))),
   ]),
 );
+
+function phrasesByLength(phrases: string[]): ReadonlyMap<number, ReadonlySet<string>> {
+  const byLength = new Map<number, Set<string>>();
+  for (const phrase of phrases) {
+    const n = phrase.split(' ').length;
+    const set = byLength.get(n);
+    if (set) set.add(phrase);
+    else byLength.set(n, new Set([phrase]));
+  }
+  return byLength;
+}
+
+export const COUNTRY_PREPOSITIONS: ReadonlyMap<SupportedLanguage, { phrases: ReadonlyMap<number, ReadonlySet<string>>; negators: ReadonlySet<string> }> =
+  new Map(
+    LOCALE_PATTERNS.filter((l) => l.countryPrepositions).map((l) => [
+      l.language,
+      { phrases: phrasesByLength(l.countryPrepositions!.phrases), negators: new Set(l.countryPrepositions!.negators) },
+    ]),
+  );
 
 /** language -> its opted-in specificity templates (per-locale, not merged flat —
  *  depth semantics differ by country, so a template must only apply to its own). */

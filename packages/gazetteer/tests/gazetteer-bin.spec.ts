@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GazetteerBin, pack } from '../src/gazetteer-bin.ts';
 import type { LocationRecord, Surface } from '../src/location-store.ts';
 import { GAZETTEER_CONFIG, type GazetteerConfig, GazetteerResolver } from '../src/resolver.ts';
+import { COUNTRY_PREPOSITIONS, TIER_CUES } from '../src/patterns.ts';
 import type { Clause, SupportedLanguage } from '../src/types.ts';
 
 const surf = (...t: string[]): Surface[] => t.map((text) => ({ text, kind: 'native' as const }));
@@ -380,5 +381,123 @@ describe('resolver neighbour option validation', () => {
 
   it('accepts 0 as off', () => {
     expect(() => resolver.resolve([clause('rootland')], undefined, 'ro', { neighbours: { hops: 0 } })).not.toThrow();
+  });
+});
+
+describe('resolver: a tier-cue word beside a matched place is the cue, not a place', () => {
+  const cueWords = [...new Set([...TIER_CUES.values()].flatMap((cues) => [...cues.keys()]))];
+  const root = rec({ key: 'c:root', name: 'Rootland', kind: 'country', depth: 0, surfaces: surf('rootland') });
+  const unit = rec({ key: 'u:x', name: 'Unit', kind: 'admin1', depth: 1, parentKey: 'c:root', surfaces: surf('unit') });
+  const town = rec({ key: 't:foo', name: 'Foo', population: 300000, dominant: true, prominence: 300000, parentKey: 'u:x', surfaces: surf('foo') });
+  const namesakes = cueWords.map((w) => rec({ key: `t:${w}`, name: w, population: 300000, dominant: true, prominence: 300000, parentKey: 'u:x', surfaces: surf(w) }));
+  const gz = GazetteerBin.fromBuffer(pack([root, unit, town, ...namesakes]));
+  const direct = (text: string) =>
+    new GazetteerResolver(gz, { ...GAZETTEER_CONFIG, stopNames: new Set(), subdivisions: [] })
+      .resolve([clause(text)], undefined, 'ro')
+      .filter((t) => t.ancestors !== undefined)
+      .map((t) => t.canonicalKey);
+
+  it.each(cueWords)('"%s" beside a matched place is not resolved as a place', (w) => {
+    expect(direct(`${w} foo`)).not.toContain(`t:${w}`);
+    expect(direct(`foo ${w}`)).not.toContain(`t:${w}`);
+  });
+
+  it.each(cueWords)('"%s" alone resolves as the place it names', (w) => {
+    expect(direct(w)).toContain(`t:${w}`);
+  });
+
+  it.each(cueWords)('"%s" beside an unknown word still resolves as a place', (w) => {
+    expect(direct(`${w} zzzunknown`)).toContain(`t:${w}`);
+  });
+});
+
+describe('resolver: country versus same-named place', () => {
+  const zed = rec({ key: 'c:zed', name: 'Zedland', kind: 'country', depth: 0, countryCode: 'zz', dominant: true, surfaces: surf('zedland') });
+  const home = rec({ key: 'c:home', name: 'Homeland', kind: 'country', depth: 0, countryCode: 'hh', surfaces: surf('homeland') });
+  const unit = rec({ key: 'u:h', name: 'Unit', kind: 'admin1', depth: 1, countryCode: 'hh', parentKey: 'c:home', surfaces: surf('unit') });
+  const village = rec({ key: 't:zedland', name: 'Zedland', countryCode: 'hh', population: 5000, dominant: true, prominence: 5000, parentKey: 'u:h', surfaces: surf('zedland') });
+  const lone = rec({ key: 't:lone', name: 'Lone', countryCode: 'hh', population: 5000, dominant: true, prominence: 5000, parentKey: 'u:h', surfaces: surf('lone') });
+  const gz = GazetteerBin.fromBuffer(pack([zed, home, unit, village, lone]));
+  const direct = (text: string, country?: string) =>
+    new GazetteerResolver(gz, { ...GAZETTEER_CONFIG, stopNames: new Set(), subdivisions: [] })
+      .resolve([clause(text)], undefined, country as never)
+      .filter((t) => t.ancestors !== undefined || t.canonicalKey.startsWith('c:'))
+      .map((t) => t.canonicalKey);
+
+  it('resolves to the country when no country is given (country outranks a same-named place)', () => {
+    expect(direct('zedland')).toEqual(['c:zed']);
+  });
+
+  it('resolves to the home-country place when a country is given', () => {
+    expect(direct('zedland', 'hh')).toContain('t:zedland');
+    expect(direct('zedland', 'hh')).not.toContain('c:zed');
+  });
+
+  it('leaves a place that matches no country untouched', () => {
+    expect(direct('lone')).toContain('t:lone');
+    expect(direct('lone')).not.toContain('c:zed');
+  });
+});
+
+describe('resolver: a foreign country after a locale preposition is trusted', () => {
+  const home = rec({ key: 'c:home', name: 'Homeland', kind: 'country', depth: 0, countryCode: 'ro', dominant: true, surfaces: surf('homeland') });
+  const far = rec({ key: 'c:far', name: 'Farland', kind: 'country', depth: 0, countryCode: 'hu', dominant: true, surfaces: surf('farland') });
+  const gz = GazetteerBin.fromBuffer(pack([home, far]));
+  const rule = { phrases: new Map([[2, new Set(['based in'])]]), negators: new Set(['not']) };
+  const run = (text: string, over: Partial<GazetteerConfig> = {}, country: string = 'ro') =>
+    new GazetteerResolver(gz, {
+      ...GAZETTEER_CONFIG,
+      stopNames: new Set(),
+      subdivisions: [],
+      countryPrepositions: new Map([['ro', rule]]),
+      ...over,
+    })
+      .resolve([clause(text)], undefined, country as never)
+      .map((t) => t.canonicalKey);
+
+  it('resolves the country after the preposition', () => {
+    expect(run('position based in farland')).toContain('c:far');
+  });
+
+  it('abstains on the same bare mention without the preposition', () => {
+    expect(run('farland')).not.toContain('c:far');
+    expect(run('farland is far')).not.toContain('c:far');
+    expect(run('we have clients in farland')).not.toContain('c:far');
+  });
+
+  it('abstains when the preposition is negated', () => {
+    expect(run('not based in farland')).not.toContain('c:far');
+  });
+
+  it('abstains when the country name is also a common word', () => {
+    expect(run('based in farland', { commonWordCountries: new Set(['c:far']) })).not.toContain('c:far');
+  });
+
+  it('a negated short phrase does not block a longer matching phrase', () => {
+    const phrases = new Map([[1, new Set(['in'])], [2, new Set(['based in'])]]);
+    const withRule = (negators: string[]) => ({ countryPrepositions: new Map([['ro', { phrases, negators: new Set(negators) }]]) as never });
+    expect(run('based in farland', withRule(['based']))).toContain('c:far');
+    expect(run('not based in farland', withRule(['not', 'based']))).not.toContain('c:far');
+  });
+
+  it('abstains when the locale has no preposition rule', () => {
+    expect(run('based in farland', { countryPrepositions: new Map() })).not.toContain('c:far');
+  });
+
+  it('does not apply to another locale\'s rule', () => {
+    expect(run('based in farland', {}, 'lv')).not.toContain('c:far');
+  });
+});
+
+describe('shipped COUNTRY_PREPOSITIONS', () => {
+  it('is loaded from the locale patterns', () => {
+    expect(COUNTRY_PREPOSITIONS.size).toBeGreaterThan(0);
+  });
+
+  it('never trusts a bare single-word preposition (clients in X is not a job location)', () => {
+    for (const [, rule] of COUNTRY_PREPOSITIONS) {
+      expect(rule.phrases.size).toBeGreaterThan(0);
+      expect(rule.phrases.has(1)).toBe(false);
+    }
   });
 });
