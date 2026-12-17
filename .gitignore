@@ -21,3 +21,5 @@ packages/gazetteer/.cache/
 
 # One-off local gazetteer scripts (kept on disk, not tracked)
 packages/gazetteer/scripts/migrate-hu.ts
+
+docs/superpowers/

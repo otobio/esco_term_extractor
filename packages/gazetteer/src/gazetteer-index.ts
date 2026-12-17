@@ -82,7 +82,8 @@ export interface GazetteerReader {
   readonly size: number;
   place(index: number): GazetteerPlace;
   exact(normName: string): number[];
-  fuzzy(token: string, minLen?: number): FuzzyMatch | null;
+  fuzzy(token: string, minLen?: number, countryCode?: string): FuzzyMatch | null;
+  prunedIn?(countryCode: string, surface: string): boolean;
   parentsOf(index: number): number[];
   isLeaf(index: number): boolean;
   isMajor(index: number): boolean;
@@ -195,9 +196,10 @@ export class GazetteerIndex implements GazetteerReader {
   /**
    * Best fuzzy match for a single normalized token (typo tolerance). Only for
    * tokens >= `minLen`; edit distance <= 1 (or 2 for long tokens). Returns null
-   * when no place is within range.
+   * when no place is within range. With `countryCode`, only that country's places
+   * compete, so a closer foreign name never displaces a home candidate.
    */
-  fuzzy(token: string, minLen = 5): FuzzyMatch | null {
+  fuzzy(token: string, minLen = 5, countryCode?: string): FuzzyMatch | null {
     if (token.length < minLen) return null;
     const maxDist = token.length >= 8 ? 2 : 1;
     // Candidate places sharing trigrams, ranked by shared-trigram count.
@@ -207,7 +209,10 @@ export class GazetteerIndex implements GazetteerReader {
       if (!set) continue;
       for (const idx of set) shared.set(idx, (shared.get(idx) ?? 0) + 1);
     }
-    const candidates = [...shared.entries()].sort((a, b) => b[1] - a[1]).slice(0, 200);
+    const candidates = [...shared.entries()]
+      .filter(([idx]) => countryCode === undefined || this.places[idx].languageCode === countryCode)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 200);
     let best: FuzzyMatch | null = null;
     for (const [idx] of candidates) {
       for (const name of this.namesByPlace[idx]) {

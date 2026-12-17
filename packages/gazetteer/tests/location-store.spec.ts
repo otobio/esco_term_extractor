@@ -335,3 +335,73 @@ describe('enrich() canonical keys stay tied to their place', () => {
     expect(lostDominance(before, before)).toEqual([]);
   });
 });
+
+describe('enrich() home-owned names', () => {
+  const world = (): RawRow[] => {
+    const row = (cc: string, id: string, name: string, population: string) =>
+      settlement({ id: `${cc}${id}`, name, parent_id: `C_${cc}`, country_code: cc, population });
+    return [
+      { ...country('C_aa'), country_code: 'aa' },
+      { ...country('C_bb'), country_code: 'bb' },
+      row('aa', '1', 'Foo', '500'),
+      row('aa', '2', 'Barr', '500'),
+      row('aa', '3', 'Dupe', '10'),
+      row('aa', '4', 'Dupe', '9000'),
+      row('bb', '1', 'Foo', '9000'),
+      row('bb', '2', 'Dupe', '9000'),
+    ];
+  };
+
+  it('keeps only pruned names that a kept place of another country also carries', () => {
+    const { report } = enrich(world());
+    expect(report.homeOwnedNames.aa).toEqual(['foo']);
+  });
+
+  it('drops a pruned name the same country keeps as a primary name', () => {
+    const { report } = enrich(world());
+    expect(report.homeOwnedNames.aa).not.toContain('dupe');
+  });
+
+  it('does not list a country that has no pruned homonym', () => {
+    const { report } = enrich(world());
+    expect(report.homeOwnedNames.bb).toBeUndefined();
+  });
+
+  it('ignores a country-level surface of another country', () => {
+    const raw = world().filter((r) => r.country_code !== 'bb' || r.type === 'country');
+    const { report } = enrich(raw.map((r) => (r.id === 'C_bb' ? { ...r, name: 'Foo' } : r)));
+    expect(report.homeOwnedNames.aa ?? []).toEqual([]);
+  });
+});
+
+describe('enrich() included places', () => {
+  const rows = (): RawRow[] => [
+    country('C_zz'),
+    { ...settlement({ id: 'ADM', name: 'Region', parent_id: 'C_zz' }), type: 'admin1' },
+    settlement({ id: 's1', name: 'Smallseat', parent_id: 'ADM', population: '1951', is_lower_seat: '1' }),
+    settlement({ id: 's2', name: 'Othersmall', parent_id: 'ADM', population: '1951', is_lower_seat: '1' }),
+  ];
+
+  it('keeps an included place below the floor together with its ancestors, and prunes its sibling', () => {
+    const { records } = enrich(rows(), { includedPlaces: { [CC]: new Set(['s1']) } });
+    const names = records.map((r) => r.name);
+    expect(names).toContain('Smallseat');
+    expect(names).toContain('Region');
+    expect(names).not.toContain('Othersmall');
+    const kept = records.find((r) => r.name === 'Smallseat')!;
+    expect(records.find((r) => r.key === kept.parentKey)?.name).toBe('Region');
+  });
+
+  it('scopes an inclusion to its own country', () => {
+    const { records } = enrich(rows(), { includedPlaces: { other: new Set(['s1']) } });
+    expect(records.map((r) => r.name)).not.toContain('Smallseat');
+  });
+
+  it('ships Tarna Mare (Satu Mare) in the default include list', () => {
+    const raw = [
+      { ...country('C_ro'), country_code: 'ro' },
+      { ...settlement({ id: '11002072', name: 'Tarna Mare', parent_id: 'C_ro', population: '1951', is_lower_seat: '1' }), country_code: 'ro' },
+    ];
+    expect(enrich(raw).records.map((r) => r.name)).toContain('Tarna Mare');
+  });
+});

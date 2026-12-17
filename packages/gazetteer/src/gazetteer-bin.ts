@@ -14,7 +14,12 @@
  *   sections: countryDict · depth(u8) · kind(u8) · country(u8) · flags(u8) ·
  *   population(i32) · prominence(u32) · parent(i32) · ancOff(u32) · ancestors(i32) ·
  *   keyOff(u32) · keyBlob · nameOff(u32) · nameBlob · surfOff(u32) · postOff(u32) ·
- *   postings(i32) · surfBlob · adjOff(u32) · adjacency(i32)
+ *   postings(i32) · surfBlob · adjOff(u32) · adjacency(i32) · homeOwned(u32 byteLength · JSON)
+ *
+ * homeOwned is `{countryCode: string[]}`: normalized names of that country's pruned villages that a
+ * kept place of another country also carries (see location-store.ts "Home-owned names"). It is parsed
+ * lazily on the first {@link GazetteerBin.prunedIn} call, which the resolver makes only for an
+ * uncorroborated foreign place, so ordinary resolves never touch it.
  *
  * adjacency is a symmetric CSR of same-depth border neighbours (from
  * data/boundaries/*.adjacency.json); places without edges have empty rows.
@@ -35,12 +40,12 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { timed } from '@term-extractor/utils/perf';
 import { type FuzzyMatch, GazetteerIndex, type GazetteerReader } from './gazetteer-index.js';
-import type { LocationRecord } from './location-store.js';
+import type { HomeOwnedNames, LocationRecord } from './location-store.js';
 import type { GazetteerPlace } from './place.js';
 import { GAZETTEER_CONFIG, GazetteerResolver } from './resolver.js';
 
 const MAGIC = 0x475a4231; // "GZB1"
-const VERSION = 2;
+const VERSION = 3;
 const KIND_CODE: Record<string, number> = { country: 0, admin1: 1, admin2: 2, admin3: 3, settlement: 4 };
 const F_CAPITAL = 1,
   F_SEAT = 2,
@@ -48,13 +53,13 @@ const F_CAPITAL = 1,
   F_STOPWORD = 8,
   F_LEAF = 16,
   F_MAJOR = 32;
-const NUM_SECTIONS = 20;
+const NUM_SECTIONS = 21;
 const align4 = (n: number): number => (n + 3) & ~3;
 
 // ─────────────────────────────────────────────────────────────────────── pack
 
 /** Build the GZB buffer from the curated dataset records. Pure. */
-export function pack(records: LocationRecord[], edges: [string, string][] = []): Buffer {
+export function pack(records: LocationRecord[], edges: [string, string][] = [], homeOwnedNames: HomeOwnedNames = {}): Buffer {
   const n = records.length;
   const idxOf = new Map<string, number>();
   records.forEach((r, i) => idxOf.set(r.key, i));
@@ -192,6 +197,11 @@ export function pack(records: LocationRecord[], edges: [string, string][] = []):
   const adjacency = Buffer.alloc(adjList.length * 4);
   adjList.forEach((v, i) => adjacency.writeInt32LE(v, i * 4));
 
+  const homeOwnedJson = Buffer.from(JSON.stringify(homeOwnedNames), 'utf8');
+  const homeOwned = Buffer.alloc(4 + homeOwnedJson.length);
+  homeOwned.writeUInt32LE(homeOwnedJson.length, 0);
+  homeOwnedJson.copy(homeOwned, 4);
+
   // assemble: header then sections (numeric sections 4-aligned)
   const sections = [
     countryDict,
@@ -214,6 +224,7 @@ export function pack(records: LocationRecord[], edges: [string, string][] = []):
     surfBlob,
     adjOff,
     adjacency,
+    homeOwned,
   ];
   const headerSize = 4 + 4 * 4 + NUM_SECTIONS * 4; // magic + 4 counts + offsets
   const offsets: number[] = [];
@@ -257,6 +268,8 @@ export class GazetteerBin implements GazetteerReader {
   private readonly adjacency: Int32Array;
   private readonly countryDict: string[];
   private keyToIdx?: Map<string, number>;
+  private readonly homeOwnedJson: Uint8Array;
+  private homeOwned?: Map<string, Set<string>>;
   private fuzzyIdx?: { tri: Map<string, number[]>; names: string[]; place: Int32Array };
 
   readonly size: number;
@@ -288,7 +301,8 @@ export class GazetteerBin implements GazetteerReader {
     this.surfBlob = new Uint8Array(ab, off(17), this.surfOff[s]);
     this.adjOff = new Uint32Array(ab, off(18), n + 1);
     this.adjacency = new Int32Array(ab, off(19), this.adjOff[n]);
-    // country dict
+    const homeOwnedLength = dv.getUint32(off(20), true);
+    this.homeOwnedJson = new Uint8Array(ab, off(20) + 4, homeOwnedLength);
     this.countryDict = [];
     let p = off(0);
     const bytes = new Uint8Array(ab);
@@ -397,24 +411,43 @@ export class GazetteerBin implements GazetteerReader {
     return [...out];
   }
 
+  prunedIn(countryCode: string, surface: string): boolean {
+    this.homeOwned ??= new Map(
+      Object.entries(JSON.parse(dec.decode(this.homeOwnedJson)) as HomeOwnedNames).map(([c, names]) => [c, new Set(names)]),
+    );
+    return this.homeOwned.get(countryCode)?.has(surface) ?? false;
+  }
+
   /** Lazy trigram index (built only if the structured/fuzzy path is ever used). */
-  fuzzy(token: string, minLen = 5): FuzzyMatch | null {
+  fuzzy(token: string, minLen = 5, countryCode?: string): FuzzyMatch | null {
     if (token.length < minLen) return null;
     if (!this.fuzzyIdx) this.buildFuzzy();
     const { tri, names, place } = this.fuzzyIdx!;
     const maxDist = token.length >= 8 ? 2 : 1;
     const shared = new Map<number, number>();
     for (const t of trigrams(token)) for (const id of tri.get(t) ?? []) shared.set(id, (shared.get(id) ?? 0) + 1);
-    const cands = [...shared.entries()].sort((a, b) => b[1] - a[1]).slice(0, 200);
+    const cands = [...shared.entries()]
+      .map(([id, count]) => ({ id, count, index: countryCode === undefined ? place[id] : this.placeInCountry(id, countryCode) }))
+      .filter((c): c is { id: number; count: number; index: number } => c.index !== undefined)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 200);
     let best: FuzzyMatch | null = null;
-    for (const [id] of cands) {
+    for (const { id, index } of cands) {
       const name = names[id];
       if (Math.abs(name.length - token.length) > maxDist) continue;
       const d = bounded(token, name, maxDist);
-      if (d <= maxDist && (!best || d < best.distance)) best = { index: place[id], distance: d };
+      if (d <= maxDist && (!best || d < best.distance)) best = { index, distance: d };
       if (best?.distance === 0) break;
     }
     return best;
+  }
+
+  private placeInCountry(surfaceId: number, countryCode: string): number | undefined {
+    for (let i = this.postOff[surfaceId]; i < this.postOff[surfaceId + 1]; i++) {
+      const idx = this.postings[i];
+      if (this.countryDict[this.country[idx]] === countryCode) return idx;
+    }
+    return undefined;
   }
 
   private buildFuzzy(): void {
@@ -531,13 +564,14 @@ async function main(): Promise<void> {
     console.error('only command: pack');
     process.exit(1);
   }
-  const { loadFile } = await import('./location-store.js'); // dataset-builder dep kept out of the runtime graph
+  const { loadFile, loadHomeOwnedNames } = await import('./location-store.js'); // dataset-builder dep kept out of the runtime graph
   const { records } = await loadFile(values.file!);
   const edges = await loadBoundaryEdges(values.boundaries!);
-  const buf = pack(records, edges);
+  const homeOwnedNames = await loadHomeOwnedNames(values.file!);
+  const buf = pack(records, edges, homeOwnedNames);
   await writeFile(values.out!, buf);
   console.log(
-    `packed ${records.length} places, ${edges.length} border edges → ${values.out} (${(buf.length / 1024).toFixed(0)} KB)`,
+    `packed ${records.length} places, ${edges.length} border edges, ${Object.values(homeOwnedNames).flat().length} home-owned names → ${values.out} (${(buf.length / 1024).toFixed(0)} KB)`,
   );
 }
 const invokedDirectly = process.argv[1] != null && import.meta.url === `file://${process.argv[1]}`;

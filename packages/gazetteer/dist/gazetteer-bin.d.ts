@@ -1,9 +1,9 @@
 import { type FuzzyMatch, type GazetteerReader } from './gazetteer-index.js';
-import type { LocationRecord } from './location-store.js';
+import type { HomeOwnedNames, LocationRecord } from './location-store.js';
 import type { GazetteerPlace } from './place.js';
 import { GazetteerResolver } from './resolver.js';
 /** Build the GZB buffer from the curated dataset records. Pure. */
-export declare function pack(records: LocationRecord[], edges?: [string, string][]): Buffer;
+export declare function pack(records: LocationRecord[], edges?: [string, string][], homeOwnedNames?: HomeOwnedNames): Buffer;
 export declare class GazetteerBin implements GazetteerReader {
     private readonly depth;
     private readonly country;
@@ -23,6 +23,8 @@ export declare class GazetteerBin implements GazetteerReader {
     private readonly adjacency;
     private readonly countryDict;
     private keyToIdx?;
+    private readonly homeOwnedJson;
+    private homeOwned?;
     private fuzzyIdx?;
     readonly size: number;
     private constructor();
@@ -44,8 +46,10 @@ export declare class GazetteerBin implements GazetteerReader {
     indexOfKey(key: string): number | undefined;
     /** Normalized surfaces of stop-word places — feed into the resolver's stopNames. */
     stopSurfaces(): string[];
+    prunedIn(countryCode: string, surface: string): boolean;
     /** Lazy trigram index (built only if the structured/fuzzy path is ever used). */
-    fuzzy(token: string, minLen?: number): FuzzyMatch | null;
+    fuzzy(token: string, minLen?: number, countryCode?: string): FuzzyMatch | null;
+    private placeInCountry;
     private buildFuzzy;
 }
 /**

@@ -501,3 +501,42 @@ describe('shipped COUNTRY_PREPOSITIONS', () => {
     }
   });
 });
+
+describe('GazetteerBin home-owned names', () => {
+  const packed = GazetteerBin.fromBuffer(pack(RECORDS, [], { ro: ['madaras'], zz: ['other'] }));
+
+  it('reports a name only for the country that owns it', () => {
+    expect(packed.prunedIn('ro', 'madaras')).toBe(true);
+    expect(packed.prunedIn('zz', 'madaras')).toBe(false);
+    expect(packed.prunedIn('ro', 'other')).toBe(false);
+  });
+
+  it('reports nothing for an unknown country or an unlisted name', () => {
+    expect(packed.prunedIn('xx', 'madaras')).toBe(false);
+    expect(packed.prunedIn('ro', 'kaunas')).toBe(false);
+  });
+
+  it('is empty when the dataset ships no home-owned names', () => {
+    expect(bin.prunedIn('ro', 'madaras')).toBe(false);
+  });
+});
+
+describe('GazetteerBin fuzzy with a country', () => {
+  const world = GazetteerBin.fromBuffer(
+    pack([
+      rec({ key: 'location:depth0:homeland', name: 'Homeland', kind: 'country', depth: 0, surfaces: surf('homeland') }),
+      rec({ key: 'location:depth1:tarnavuxe', name: 'Tarnavuxe', depth: 1, parentKey: 'location:depth0:homeland', surfaces: surf('tarnavuxe') }),
+      rec({ key: 'location:depth0:farland', name: 'Farland', kind: 'country', depth: 0, countryCode: 'zz', surfaces: surf('farland') }),
+      rec({ key: 'location:depth1:tarnavxa', name: 'Tarnavxa', depth: 1, countryCode: 'zz', parentKey: 'location:depth0:farland', surfaces: surf('tarnavxa') }),
+    ]),
+  );
+
+  it('ranks only the given country, so a farther home name beats a closer foreign one', () => {
+    expect(world.place(world.fuzzy('tarnavixa', 5)!.index).canonicalKey).toBe('location:depth1:tarnavxa');
+    expect(world.place(world.fuzzy('tarnavixa', 5, 'ro')!.index).canonicalKey).toBe('location:depth1:tarnavuxe');
+  });
+
+  it('finds nothing when the given country has no close name', () => {
+    expect(world.fuzzy('tarnavixa', 5, 'xx')).toBeNull();
+  });
+});

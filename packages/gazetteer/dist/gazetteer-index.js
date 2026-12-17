@@ -149,9 +149,10 @@ export class GazetteerIndex {
     /**
      * Best fuzzy match for a single normalized token (typo tolerance). Only for
      * tokens >= `minLen`; edit distance <= 1 (or 2 for long tokens). Returns null
-     * when no place is within range.
+     * when no place is within range. With `countryCode`, only that country's places
+     * compete, so a closer foreign name never displaces a home candidate.
      */
-    fuzzy(token, minLen = 5) {
+    fuzzy(token, minLen = 5, countryCode) {
         if (token.length < minLen)
             return null;
         const maxDist = token.length >= 8 ? 2 : 1;
@@ -164,7 +165,10 @@ export class GazetteerIndex {
             for (const idx of set)
                 shared.set(idx, (shared.get(idx) ?? 0) + 1);
         }
-        const candidates = [...shared.entries()].sort((a, b) => b[1] - a[1]).slice(0, 200);
+        const candidates = [...shared.entries()]
+            .filter(([idx]) => countryCode === undefined || this.places[idx].languageCode === countryCode)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 200);
         let best = null;
         for (const [idx] of candidates) {
             for (const name of this.namesByPlace[idx]) {

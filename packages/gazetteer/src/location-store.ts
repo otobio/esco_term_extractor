@@ -52,12 +52,24 @@
  * (a Tallinn "Kose", a Võrumaa "Kose", a second "Liiva") and would out-rank the real seat.
  * build prints every previously dominant place that lost dominance so new collisions are visible.
  *
+ * Included places (INCLUDED_PLACES_BY_COUNTRY): GeoNames ids kept despite the population floor, the mirror of
+ * the exclude list, for named places real postings use that the floor removed (a commune seat under 3000).
+ * Ancestors are re-added like for any kept place, and an included name leaves home-owned-names.json because
+ * the home index then owns it. Every inclusion is a precision decision: build prints lost dominance.
+ *
  * Alias ownership: a GeoNames alternate name that equals ANOTHER place's primary name in
  * the same country is dropped from a SETTLEMENT alias holder (a village listing "Kuressaare" as an
  * alternate must not compete with the town Kuressaare). The exact-name owner always wins.
  * Admin containers keep their aliases (a county's short name vs a same-named town is
  * separated by the tier cue, e.g. "Saare maakond"). Code-owned aliases
  * (RECORD_ALIASES_BY_COUNTRY), cross-country aliases and the type-word core are not affected.
+ *
+ * Home-owned names (home-owned-names.json): the resolver vetoes an uncorroborated foreign place whose
+ * surface a pruned home-country village owns (Mădăras RO vs Mádaras HU). Only names that equal a surface of
+ * a kept non-country place in ANOTHER country can ever be looked up, so only those are kept (~200 of ~96k
+ * pruned names); a name no foreign place carries is unreachable. Computed over every country the build reads,
+ * so adding a country needs no code change. Names that are also a kept primary name of the same country are
+ * excluded: the home index already owns them.
  *
  * CLI:
  *   tsx src/location-store.ts build    --geonames-dir <dir> --altnames <file> --file data/location [--mysql] [--database location_search_engine]
@@ -511,6 +523,11 @@ const EXCLUDED_PLACES_BY_COUNTRY: Record<string, ReadonlySet<string>> = {
   et: new Set(['591076', '794296', '590644']),
 };
 
+/** GeoNames ids (= sourceId) kept despite the population floor; see the module doc. */
+const INCLUDED_PLACES_BY_COUNTRY: Record<string, ReadonlySet<string>> = {
+  ro: new Set(['11002072']),
+};
+
 /** Drop a leading/trailing admin type-word token to expose the bare core name
  *  ("Delta State"→"delta", "Csongrád megye"→"csongrad"). Returns a normalized core. */
 function stripTypeWord(name: string, words: ReadonlySet<string>): string {
@@ -534,6 +551,8 @@ export interface EnrichConfig {
   dominanceRatio?: number;
   commonWords?: Record<string, ReadonlySet<string>>;
   adminTypeWords?: Record<string, Partial<Record<LocationKind, string[]>>>;
+  /** Country code → GeoNames ids kept despite the population floor (default: INCLUDED_PLACES_BY_COUNTRY). */
+  includedPlaces?: Record<string, ReadonlySet<string>>;
   /** sourceId → canonical key from the previously published dataset; those keys never move or get reused. */
   previousKeys?: ReadonlyMap<string, string>;
 }
@@ -554,6 +573,34 @@ export interface EnrichReport {
   sameParentDistinct: string[];
   /** GeoNames alternate names dropped because another place in the country owns that exact primary name. */
   aliasSurfacesDropped: number;
+  /** Country code → sorted normalized names of pruned settlements that a kept place of another country also carries. */
+  homeOwnedNames: Record<string, string[]>;
+}
+
+export type HomeOwnedNames = Record<string, string[]>;
+
+function homeOwnedNamesOf(prunedByCountry: Map<string, string[]>, records: LocationRecord[]): HomeOwnedNames {
+  const keptPrimary = new Map<string, Set<string>>();
+  const placeSurfaces = new Map<string, Set<string>>();
+  for (const r of records) {
+    const primary = keptPrimary.get(r.countryCode) ?? new Set<string>();
+    primary.add(normalizeText(r.name));
+    keptPrimary.set(r.countryCode, primary);
+    if (r.depth === 0) continue;
+    const surfaces = placeSurfaces.get(r.countryCode) ?? new Set<string>();
+    for (const s of r.surfaces) surfaces.add(s.text);
+    placeSurfaces.set(r.countryCode, surfaces);
+  }
+  const owned: HomeOwnedNames = {};
+  for (const [country, names] of prunedByCountry) {
+    const foreign = [...placeSurfaces].filter(([other]) => other !== country).map(([, surfaces]) => surfaces);
+    const homonyms = [...new Set(names)]
+      .filter((n) => !keptPrimary.get(country)?.has(n))
+      .filter((n) => foreign.some((surfaces) => surfaces.has(n)))
+      .sort();
+    if (homonyms.length) owned[country] = homonyms;
+  }
+  return owned;
 }
 
 interface Interim {
@@ -620,6 +667,7 @@ export function enrich(raw: RawRow[], cfg: EnrichConfig = {}): { records: Locati
   const ratio = cfg.dominanceRatio ?? 3;
   const typeWords = cfg.adminTypeWords ?? ADMIN_TYPE_WORDS;
   const commonWords = cfg.commonWords ?? DEFAULT_COMMON_WORDS;
+  const includedPlaces = cfg.includedPlaces ?? INCLUDED_PLACES_BY_COUNTRY;
 
   const items: Interim[] = raw
     .map((r) => ({
@@ -672,14 +720,20 @@ export function enrich(raw: RawRow[], cfg: EnrichConfig = {}): { records: Locati
   // See module doc for the rationale.
   const keep = new Set<string>();
   let prunedSettlements = 0;
+  const prunedNamesByCountry = new Map<string, string[]>();
   let rescuedUnknownPopulationSeats = 0;
   for (const it of items) {
     const populationUnknown = it.population == null || it.population === 0;
     const rescued = it.isLowerSeat && populationUnknown;
-    if (CONTAINER_KINDS.has(it.kind) || it.isCapital || it.isSeat || rescued || (it.population ?? 0) >= (minPopByCountry[it.countryCode] ?? DEFAULT_MIN_POPULATION)) {
+    const included = includedPlaces[it.countryCode]?.has(it.sourceId) ?? false;
+    if (CONTAINER_KINDS.has(it.kind) || it.isCapital || it.isSeat || rescued || included || (it.population ?? 0) >= (minPopByCountry[it.countryCode] ?? DEFAULT_MIN_POPULATION)) {
       keep.add(it.sourceId);
       if (rescued && !it.isSeat && !it.isCapital && !CONTAINER_KINDS.has(it.kind)) rescuedUnknownPopulationSeats++;
-    } else prunedSettlements++;
+    } else {
+      prunedSettlements++;
+      const name = normalizeText(it.name);
+      if (usableSurface(name)) pushTo(prunedNamesByCountry, it.countryCode, name);
+    }
   }
   for (const id of [...keep]) {
     // re-add ancestors so no chain breaks
@@ -842,6 +896,7 @@ export function enrich(raw: RawRow[], cfg: EnrichConfig = {}): { records: Locati
       mergedDuplicates,
       sameParentDistinct,
       aliasSurfacesDropped,
+      homeOwnedNames: homeOwnedNamesOf(prunedNamesByCountry, records),
     },
   };
 }
@@ -850,6 +905,7 @@ export function enrich(raw: RawRow[], cfg: EnrichConfig = {}): { records: Locati
 
 const JSONL_FILE = 'location-dataset.jsonl';
 const META_FILE = 'location-dataset.meta.json';
+const HOME_OWNED_FILE = 'home-owned-names.json';
 
 function buildMeta(
   records: LocationRecord[],
@@ -880,13 +936,22 @@ export async function saveFile(
   records: LocationRecord[],
   sources: string,
   thresholds: DatasetMeta['thresholds'],
+  homeOwnedNames: HomeOwnedNames = {},
 ): Promise<DatasetMeta> {
   await mkdir(dir, { recursive: true });
   const jsonl = `${records.map((r) => JSON.stringify(r)).join('\n')}\n`;
   const meta = buildMeta(records, sources, thresholds, jsonl);
   await writeFile(join(dir, JSONL_FILE), jsonl);
   await writeFile(join(dir, META_FILE), JSON.stringify(meta, null, 2));
+  await writeFile(join(dir, HOME_OWNED_FILE), `${JSON.stringify(homeOwnedNames, null, 2)}\n`);
   return meta;
+}
+
+export async function loadHomeOwnedNames(dir: string): Promise<HomeOwnedNames> {
+  return readFile(join(dir, HOME_OWNED_FILE), 'utf8').then(
+    (text) => JSON.parse(text) as HomeOwnedNames,
+    () => ({}),
+  );
 }
 
 export async function loadFile(dir: string): Promise<{ records: LocationRecord[]; meta: DatasetMeta }> {
@@ -1250,6 +1315,7 @@ async function main(): Promise<void> {
     console.log(`same-name rows merged within one ADM2: ${report.mergedDuplicates} · same-name same-parent groups kept distinct (audit): ${report.sameParentDistinct.length}`);
     for (const g of report.sameParentDistinct) console.log(`  distinct: ${g}`);
     console.log(`alias surfaces dropped (owned as primary name by another place): ${report.aliasSurfacesDropped}`);
+    console.log(`home-owned names: ${JSON.stringify(Object.fromEntries(Object.entries(report.homeOwnedNames).map(([c, n]) => [c, n.length])))}`);
     console.log(`by kind: ${JSON.stringify(meta.counts.byKind)}`);
     const issues = validate(records);
     console.log(
@@ -1257,7 +1323,7 @@ async function main(): Promise<void> {
         ? `⚠ ${issues.length} validation issues (first 10): ${JSON.stringify(issues.slice(0, 10))}`
         : '✓ validation clean',
     );
-    await saveFile(values.file, records, meta.sources, thresholds);
+    await saveFile(values.file, records, meta.sources, thresholds, report.homeOwnedNames);
     console.log(`✓ exported JSONL → ${values.file}/`);
     if (values.mysql) {
       await writeMysql({ database: values.database }, records, meta);

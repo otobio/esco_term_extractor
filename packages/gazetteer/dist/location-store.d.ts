@@ -136,6 +136,8 @@ export interface EnrichConfig {
     dominanceRatio?: number;
     commonWords?: Record<string, ReadonlySet<string>>;
     adminTypeWords?: Record<string, Partial<Record<LocationKind, string[]>>>;
+    /** Country code → GeoNames ids kept despite the population floor (default: INCLUDED_PLACES_BY_COUNTRY). */
+    includedPlaces?: Record<string, ReadonlySet<string>>;
     /** sourceId → canonical key from the previously published dataset; those keys never move or get reused. */
     previousKeys?: ReadonlyMap<string, string>;
 }
@@ -156,7 +158,10 @@ export interface EnrichReport {
     sameParentDistinct: string[];
     /** GeoNames alternate names dropped because another place in the country owns that exact primary name. */
     aliasSurfacesDropped: number;
+    /** Country code → sorted normalized names of pruned settlements that a kept place of another country also carries. */
+    homeOwnedNames: Record<string, string[]>;
 }
+export type HomeOwnedNames = Record<string, string[]>;
 export declare const DEFAULT_MIN_POPULATION = 3000;
 /** Per-locale population floors: small countries keep every settlement with a recorded population. */
 export declare const DEFAULT_MIN_POPULATION_BY_COUNTRY: Record<string, number>;
@@ -165,7 +170,8 @@ export declare function enrich(raw: RawRow[], cfg?: EnrichConfig): {
     records: LocationRecord[];
     report: EnrichReport;
 };
-export declare function saveFile(dir: string, records: LocationRecord[], sources: string, thresholds: DatasetMeta['thresholds']): Promise<DatasetMeta>;
+export declare function saveFile(dir: string, records: LocationRecord[], sources: string, thresholds: DatasetMeta['thresholds'], homeOwnedNames?: HomeOwnedNames): Promise<DatasetMeta>;
+export declare function loadHomeOwnedNames(dir: string): Promise<HomeOwnedNames>;
 export declare function loadFile(dir: string): Promise<{
     records: LocationRecord[];
     meta: DatasetMeta;

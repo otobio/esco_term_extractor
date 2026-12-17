@@ -36,6 +36,11 @@
  *   `maxPerBucket` (a unit can border ten others) — the cap bounds direct and
  *   hierarchy terms only. A neighbour that is itself a direct or inferred match keeps
  *   that stronger term instead.
+ * - `vetoedByHome()` drops an uncorroborated foreign non-country candidate from an exact mention whose
+ *   surface a pruned home-country village owns (`GazetteerReader.prunedIn`): "Mădăras" in a Romanian
+ *   listing is the Romanian village the population floor removed, not Mádaras (HU). Cued mentions, fuzzy
+ *   mentions (fuzzy is home-only when a country is given), country-level places, and foreign places whose
+ *   own admin chain is named in the text are never vetoed; without `countryCode` nothing is vetoed.
  * - A tier-cue word beside another matched token is the cue itself, never a place of that name.
  * - A tier cue ("jud.", "megye", "maakond", "State") written directly before or after
  *   a matched span restricts that mention to the cued depth of the cue's own country
@@ -95,6 +100,7 @@ export declare class GazetteerResolver {
     private scanSubdivisions;
     private accept;
     private trustsCountry;
+    private vetoedByHome;
     private isPrimarySeat;
     private corroborated;
     private preferHome;

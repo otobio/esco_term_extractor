@@ -22,7 +22,8 @@ export interface GazetteerReader {
     readonly size: number;
     place(index: number): GazetteerPlace;
     exact(normName: string): number[];
-    fuzzy(token: string, minLen?: number): FuzzyMatch | null;
+    fuzzy(token: string, minLen?: number, countryCode?: string): FuzzyMatch | null;
+    prunedIn?(countryCode: string, surface: string): boolean;
     parentsOf(index: number): number[];
     isLeaf(index: number): boolean;
     isMajor(index: number): boolean;
@@ -59,9 +60,10 @@ export declare class GazetteerIndex implements GazetteerReader {
     /**
      * Best fuzzy match for a single normalized token (typo tolerance). Only for
      * tokens >= `minLen`; edit distance <= 1 (or 2 for long tokens). Returns null
-     * when no place is within range.
+     * when no place is within range. With `countryCode`, only that country's places
+     * compete, so a closer foreign name never displaces a home candidate.
      */
-    fuzzy(token: string, minLen?: number): FuzzyMatch | null;
+    fuzzy(token: string, minLen?: number, countryCode?: string): FuzzyMatch | null;
     static load(dir: string): Promise<GazetteerIndex>;
     /** In-memory build (used by build.save and by tests). `patterns` is injectable so
      *  tests can drive promotion/exonyms with synthetic data; omit for production. */

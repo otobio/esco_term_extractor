@@ -36,6 +36,11 @@
  *   `maxPerBucket` (a unit can border ten others) — the cap bounds direct and
  *   hierarchy terms only. A neighbour that is itself a direct or inferred match keeps
  *   that stronger term instead.
+ * - `vetoedByHome()` drops an uncorroborated foreign non-country candidate from an exact mention whose
+ *   surface a pruned home-country village owns (`GazetteerReader.prunedIn`): "Mădăras" in a Romanian
+ *   listing is the Romanian village the population floor removed, not Mádaras (HU). Cued mentions, fuzzy
+ *   mentions (fuzzy is home-only when a country is given), country-level places, and foreign places whose
+ *   own admin chain is named in the text are never vetoed; without `countryCode` nothing is vetoed.
  * - A tier-cue word beside another matched token is the cue itself, never a place of that name.
  * - A tier cue ("jud.", "megye", "maakond", "State") written directly before or after
  *   a matched span restricts that mention to the cued depth of the cue's own country
@@ -177,7 +182,12 @@ export class GazetteerResolver {
 
     const accepted = new Map<string, Accepted>();
     for (const m of scoped) {
-      const gated = m.idxs.filter((idx) => this.accept(idx, m, adminInText) && this.trustsCountry(idx, m, countryCode, options));
+      const gated = m.idxs.filter(
+        (idx) =>
+          this.accept(idx, m, adminInText) &&
+          this.trustsCountry(idx, m, countryCode, options) &&
+          !this.vetoedByHome(idx, m, countryCode, adminInText),
+      );
       if (!gated.length) continue;
       const chosen = this.disambiguate(this.preferHome(gated, countryCode), adminInText);
       const score =
@@ -286,7 +296,7 @@ export class GazetteerResolver {
       }
       if (!matched) {
         if (fuzzyOn && !(source === 'text' && this.cfg.stopNames.has(toks[i]))) {
-          const fz = this.gaz.fuzzy(toks[i], this.cfg.fuzzyMinLen);
+          const fz = this.gaz.fuzzy(toks[i], this.cfg.fuzzyMinLen, countryCode);
           if (fz) out.push({ idxs: [fz.index], spanWords: 1, fuzzy: true, source, text: toks[i] });
         }
         i += 1;
@@ -357,6 +367,14 @@ export class GazetteerResolver {
     const isCommonWordCountry = this.cfg.commonWordCountries.has(place.canonicalKey);
     if (m.prepositionCued && !isCommonWordCountry) return true;
     return trustsBareMentions && !isCommonWordCountry;
+  }
+
+  private vetoedByHome(idx: number, m: Mention, countryCode: string | undefined, adminInText: Set<number>): boolean {
+    if (!countryCode || m.cued || m.fuzzy) return false;
+    const place = this.gaz.place(idx);
+    if (place.depth === 0 || place.languageCode === countryCode) return false;
+    if (this.corroborated(idx, adminInText)) return false;
+    return this.gaz.prunedIn?.(countryCode, m.text) === true;
   }
 
   private isPrimarySeat(idx: number): boolean {
